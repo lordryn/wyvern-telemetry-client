@@ -1,0 +1,43 @@
+# Wyvern Telemetry
+
+A Windows desktop client for sharing Star Citizen telemetry on the Wyvern dashboard during events. Preview your readings locally, review what will be shared, and choose when to start or stop. The client reads the game feed and selected game log events. It does not issue game actions.
+
+This repository contains the client, protocol definitions, synthetic fixtures and tests. Access to the hosted dashboard requires an eligible Wyvern account.
+
+## Build from source
+
+Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 and Node.js 24 x64. In Windows PowerShell, from the repository root, run
+
+```powershell
+npm.cmd ci --ignore-scripts --no-audit --no-fund
+npm.cmd test
+.\windows\Build-Pilot.ps1
+& ".\windows\bin\Wyvern Telemetry.exe"
+```
+
+Keep the development executable in its build folder. The tests use fixtures and need no game session or Wyvern credentials. To see a synthetic payload without uploading anything, run `.\windows\Client-Token.ps1 -Action Preview`.
+
+## Connect the game
+
+1. In Star Citizen's game options, enable **Game Telemetry** and set **Local Services Access** to **Local Only**. Game Telemetry Actions are unnecessary.
+2. Copy the game telemetry passphrase into **Account** in the client. Select **Use passphrase**. Remembering the passphrase on this PC is optional.
+3. Check the local readings in **Overview** and **Local fields**. Some readings depend on the game build, seat and ship.
+
+## Share during an event
+
+1. On your organization's website, sign in to **My Telemetry** and create a signed client token. This build requires a website that issues tokens starting with `wvn2.`. If your site still issues older tokens, keep using the previous client until the site is updated.
+2. Paste that token into **Account** and choose **Save token**. The game passphrase and the Wyvern token are separate credentials.
+3. Choose **Start sharing**, review the data and audience, then confirm. Use **Stop sharing** in the client or My Telemetry to stop. Closing the app also stops the sender.
+
+The sender normally checks for changes every three seconds and sends a heartbeat when idle. Urgent player events can be sent sooner. Unrefreshed readings expire from the live dashboard after 30 seconds.
+
+## Project layout
+
+| Directory | Contents |
+| --- | --- |
+| [windows](windows/) | Desktop UI, credential handling, sender, installer and packaging |
+| [preview](preview/) | Read-only game feed and location processing |
+| [protocol](protocol/) | Shared data contracts and validation |
+| [test](test/) and [fixtures](fixtures/) | Automated checks and synthetic examples |
+
+See [security and privacy](SECURITY.md) before reporting a problem. [Release signing](windows/SIGNING.md) is separate from the local build. The Windows checks compile an unsigned test executable and do not publish downloads.
