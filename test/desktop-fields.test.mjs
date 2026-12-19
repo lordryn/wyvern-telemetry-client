@@ -43,6 +43,25 @@ try {
 $method=$assembly.GetType('PilotApp').GetMethod('PersonalPage',[Reflection.BindingFlags]'Static,NonPublic')
 if ($method.Invoke($null,@('Website https://account.example.test')).AbsoluteUri -cne 'https://account.example.test/personal') {throw 'Wrong personal link'}
 if ($method.Invoke($null,@('Website https://account.example.test/?token=fixture'))) {throw 'Unexpected URL parameters'}
+$updates=$assembly.GetType('ReleaseUpdates')
+$latest=$updates.GetMethod('Latest',[Reflection.BindingFlags]'Static,NonPublic')
+function New-ReleaseFixture($tag) {
+  @{tag_name=$tag;draft=$false;assets=@(@{name='Wyvern-Telemetry-Setup.exe';state='uploaded';browser_download_url="https://github.com/eggmastadev/wyvern-telemetry-client/releases/download/$tag/Wyvern-Telemetry-Setup.exe"})}
+}
+$draft=New-ReleaseFixture 'v1.0.0'
+$draft.draft=$true
+$other=New-ReleaseFixture 'v2.0.0'
+$other.assets[0].browser_download_url='https://example.test/untrusted.exe'
+$pending=New-ReleaseFixture 'v3.0.0'
+$pending.assets[0].state='new'
+$preview=New-ReleaseFixture 'v0.2.10'
+$preview.prerelease=$true
+$releases=@($draft,$other,$pending,$preview,(New-ReleaseFixture 'v0.2.9'),(New-ReleaseFixture 'v1.2.3.4'),(New-ReleaseFixture 'v2.0.0?bad'))
+$json=ConvertTo-Json -InputObject $releases -Depth 6 -Compress
+if ($latest.Invoke($null,@($json.PSObject.BaseObject)) -ne [version]'0.2.10') {throw 'Wrong update selected'}
+$failed=$false
+try { $latest.Invoke($null,@('[]')) } catch { $failed=$true }
+if (!$failed) {throw 'Empty update feed reported success'}
 $grid=[Activator]::CreateInstance($assembly.GetType('CockpitDisplay+Fields'))
 Add-Type -AssemblyName System.Web.Extensions
 $serializer=New-Object System.Web.Script.Serialization.JavaScriptSerializer

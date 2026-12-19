@@ -19,4 +19,9 @@ description = "Review a hardcoded network destination in runtime code"
 path = '''(?i)(^|[\\/])(windows|preview|protocol)[\\/].+\.(cs|ps1|psm1|mjs|cjs)$'''
 regex = '''(?i)https?://[a-z0-9-]+(?:\.[a-z0-9-]+)+'''
 [[rules.allowlists]]
+condition = "AND"
+paths = ['''(^|[\\/])windows[\\/]ReleaseUpdates\.cs$''']
+regexTarget = "line"
+regexes = ['''^    const string (Feed|Releases) = "https://(api\.github\.com/repos/|github\.com/)eggmastadev/wyvern-telemetry-client/releases(\?per_page=30|/)";$''']
+[[rules.allowlists]]
 regexes = ['''(?i)^https?://(127\.0\.0\.1|self-test\.invalid|timestamp\.acs\.microsoft\.com|timestamp\.digicert\.com|raw\.githubusercontent\.com|nodejs\.org)$''']

@@ -10,6 +10,8 @@ The client reads the local Star Citizen game feed and selected Game.log events. 
 
 Connecting or opening the app with a saved token can contact the HTTPS service identified by your token to check your account. The token is stored in Windows Credential Manager. The service receives your credential and normal connection information such as your IP address. Opening the website uses your browser.
 
+Choosing **Check for updates** contacts GitHub with the client version and normal connection information such as your IP address. The check sends no account token, game passphrase or readings. Downloads open in your browser. The client does not install updates automatically.
+
 ## Optional sharing
 
 Review the fields and audience before confirming Start sharing. Authorized dashboard viewers can associate your account with player condition, movement, location, ship systems, quantum route, and combat events. Selected events may come from the game log. The hosted service processes readings to display live status and notifications.

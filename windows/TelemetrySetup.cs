@@ -15,7 +15,7 @@ internal sealed class TelemetrySetup : Form {
     readonly Button next = new Button { Text = "Install update", AutoSize = true };
     readonly Button cancel = new Button { Text = "Cancel", AutoSize = true };
     readonly Button remove = new Button { Text = "Uninstall", AutoSize = true };
-    readonly CheckBox openAfter = new CheckBox { Text = "Open after setup", AutoSize = true };
+    readonly CheckBox openAfter = new CheckBox { Text = "Open after setup", Checked = true, AutoSize = true };
     static readonly string releasesPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Wyvern\Telemetry\Releases");
     static readonly string programsPath=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     bool installing;
@@ -34,7 +34,7 @@ internal sealed class TelemetrySetup : Form {
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         BackColor = Color.FromArgb(22,27,35); ForeColor = Color.WhiteSmoke;
         var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(22) };
-        layout.Controls.Add(new Label { Text = "Wyvern Telemetry", AutoSize = true, Font = new Font(Font,FontStyle.Bold) });
+        layout.Controls.Add(new Label { Text = "Wyvern Telemetry  v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), AutoSize = true, Font = new Font(Font,FontStyle.Bold) });
         bool updating = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Wyvern Telemetry.lnk"));
         message.Text = updating ? "Update Wyvern Telemetry for this Windows account. Compatible saved tokens are retained." :
             "Install Wyvern Telemetry for this Windows account. Setup adds a Start menu shortcut. Sharing stays off until you confirm.";

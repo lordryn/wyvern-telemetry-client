@@ -315,6 +315,47 @@ internal sealed class PilotApp : WyvernWindow
         var accountSections=Column(); accountPage.Controls.Add(accountSections);
         var identity=Card("Wyvern account"); accountSections.Controls.Add(identity); identity.Controls.Add(account);
         var gameSettings=Card("Star Citizen 5.0 game feed"); accountSections.Controls.Add(gameSettings);
+        var updates=Card("Client updates"); accountSections.Controls.Add(updates);
+        var versionLabel=LabelLine("Installed v"+ReleaseUpdates.Current+"  |  Includes previews from GitHub");
+        versionLabel.ForeColor=Muted;
+        updates.Controls.Add(versionLabel);
+        var check=new ThemedButton { Text="Check for updates",AutoSize=true };
+        StyleButton(check,false);
+        updates.Controls.Add(check);
+        var download=new ThemedButton { Text="Download setup",AutoSize=true,Visible=false };
+        StyleButton(download,true);
+        updates.Controls.Add(download);
+        var updateNote=LabelLine("");
+        updateNote.Visible=false;
+        updates.Controls.Add(updateNote);
+        updates.SizeChanged+=delegate {
+            updateNote.MaximumSize=versionLabel.MaximumSize=new Size(Math.Max(100,updates.ClientSize.Width-updates.Padding.Horizontal),0);
+        };
+        Version available=null;
+        check.Click+=async delegate {
+            check.Enabled=false; download.Visible=false; available=null;
+            updateNote.Visible=true; updateNote.ForeColor=Muted; updateNote.Text="Checking GitHub...";
+            try {
+                var latest=await ReleaseUpdates.Check();
+                if (IsDisposed || Disposing) return;
+                if (latest>ReleaseUpdates.Current) {
+                    available=latest;
+                    download.Text="Download v"+latest+" setup";
+                    download.Visible=true;
+                    updateNote.Text="Unsigned installer. After downloading, stop sharing, close Wyvern Telemetry and run setup. Choose Update to keep your saved settings.";
+                } else {
+                    updateNote.Text="Up to date"; updateNote.ForeColor=CockpitDisplay.Mint;
+                }
+            } catch (Exception) {
+                if (IsDisposed || Disposing) return;
+                updateNote.Text="Could not check GitHub. Try again later."; updateNote.ForeColor=Color.LightCoral;
+            } finally { if (!check.IsDisposed) check.Enabled=true; }
+        };
+        download.Click+=delegate {
+            if (available==null || available<=ReleaseUpdates.Current) return;
+            try { Process.Start(new ProcessStartInfo(ReleaseUpdates.Download(available)) {UseShellExecute=true}); }
+            catch (System.ComponentModel.Win32Exception) { updateNote.Text="Could not open your browser. Try downloading from GitHub Releases."; }
+        };
         var live=Column(); live.BackColor=Canvas; live.Padding=new Padding(0,8,0,0); layout.Controls.Add(live);
 
         identity.Controls.Add(EntryRow(token,connect));

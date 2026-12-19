@@ -4,9 +4,22 @@ A Windows desktop client for sharing Star Citizen telemetry on the Wyvern dashbo
 
 This repository contains the client, protocol definitions, synthetic fixtures and tests. Access to the hosted dashboard requires an eligible Wyvern account.
 
-## Install or update
+## Install on Windows
 
-Download the **unsigned** Windows x64 setup from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). Check its SHA-256 against the release checksums. Windows may warn that the publisher is unknown. Keep Windows protections enabled. Close any running client, open setup and choose Install or Update. You need a signed connection token beginning with `wvn3.` or `wvn2.` to connect. Older unrouted tokens only work in specially configured development builds.
+1. Open [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases) and expand **Assets** for the version you want.
+2. Download **Wyvern-Telemetry-Setup.exe**. This is the only app file you need. The source ZIP is for developers.
+3. [Verify the download](#verify-official-downloads). Preview installers are unsigned and Windows may warn about an unknown publisher. Keep Windows protections enabled.
+4. Open setup, leave **Open after setup** checked and choose **Install**. Next time, open **Wyvern Telemetry** from Start. No terminal, Git or separate Node.js installation is needed.
+
+Under **Account**, save a signed connection token beginning with `wvn3.` or `wvn2.` and enter the game telemetry passphrase. Sharing stays off until you start it.
+
+## Update
+
+1. Go to **Account → Client updates → Check for updates**. This checks GitHub on demand and includes previews. If your version lacks this button, use [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases).
+2. If a newer version is available, click **Download**. Your browser saves the setup file. [Verify it](#verify-official-downloads).
+3. Stop sharing, close Wyvern Telemetry, open the downloaded setup and choose **Update**. Compatible saved credentials are retained. No uninstall is needed.
+
+The client does not silently install updates. To stay on locally built software, follow the [source build steps](#build-and-install-locally) for the new tag instead.
 
 ## Uninstall
 
@@ -16,11 +29,26 @@ Close the client, reopen setup and choose **Uninstall**. This removes installed 
 
 ## Build and install locally
 
-On Windows x64 with .NET Framework 4.8 and Windows PowerShell 5.1, [download the source ZIP](https://github.com/eggmastadev/wyvern-telemetry-client/archive/refs/tags/v0.2.1.zip) and extract the whole folder, or clone the repository. Double-click **Build and Install.cmd**. The wizard opens after all checks pass. Close any running client before choosing Install or Update.
+Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and internet access. The build downloads a temporary Node.js toolchain, checks its SHA-256 and publisher, installs the locked dependencies and runs the client and setup tests.
 
-The builder needs internet access. It downloads a pinned Node.js archive from nodejs.org, checks its SHA-256 and publisher, refreshes this checkout's node_modules from the lockfile and runs the client and installer tests. It leaves your system Node.js installation unchanged. Windows security policy can block downloaded scripts or unsigned apps. Keep protections enabled. If a downloaded script is blocked, use a trusted Git checkout where your policy permits it.
+1. Install [Git for Windows](https://git-scm.com/download/win) with its default options. Open a **new** PowerShell window.
+2. Pick a tag from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). The example builds the published v0.2.1 source. For another version change the first line. Use a fresh folder each time.
 
-For a build without opening setup, run `& ".\Build and Install.cmd" -BuildOnly` in PowerShell. Outputs are under `windows\bin\unsigned-preview`.
+   ```powershell
+   $tag = 'v0.2.1'
+   $folder = Join-Path $HOME "Wyvern-source-$tag"
+   git clone --depth 1 --single-branch --branch $tag https://github.com/eggmastadev/wyvern-telemetry-client.git $folder
+   if ($LASTEXITCODE -eq 0) { explorer.exe $folder }
+   ```
+
+3. In the folder that opens, double-click **Build and Install.cmd**. Leave its terminal open through all five stages. To build your own changes, edit this Git checkout before running the launcher.
+4. When setup opens, close the running client and choose **Install** or **Update**. After setup you can launch from Start without a terminal.
+
+**Build without installing** Open PowerShell in the checkout folder and run `& ".\Build and Install.cmd" -BuildOnly`. The setup file, portable ZIP and checksums are in `windows\bin\unsigned-preview`. The build refreshes this checkout's `node_modules` and leaves your system Node.js installation unchanged.
+
+**If Windows blocks Build-Local.ps1** The original v0.2.1 browser ZIP can trigger this error. Follow the Git steps above. Keep the execution policy unchanged. If your organization requires signed scripts, contact its administrator.
+
+**Source ZIP behavior** The revised launcher in this working tree uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.1 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the commit before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
 
 ## Verify official downloads
 
