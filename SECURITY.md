@@ -14,7 +14,7 @@ Never include a Wyvern token, game passphrase, session cookie, raw Game.log, mem
 
 ## Connection tokens
 
-A signed connection token includes a readable server address and a secret. Anyone who gets the token can read the address and use the credential until it expires or is revoked. Treat the entire token as a password. Do not paste it into online decoders.
+A signed connection token includes readable upload and website addresses and a secret. Anyone who gets the token can read the address and use the credential until it expires or is revoked. Treat the entire token as a password. Do not paste it into online decoders.
 
 The Windows sender verifies the signature with its bundled public key before contacting the HTTPS server. It rejects redirects and unsigned addresses. The server checks the credential on each request. An organization building its own client needs its own matching signing key and public verification key. Keep private keys on the issuing service.
 

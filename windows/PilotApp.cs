@@ -81,15 +81,20 @@ internal sealed class PilotApp : WyvernWindow
     readonly FlowLayoutPanel indicators = Row();
     readonly ToolTip tips = new ToolTip();
     readonly Label[] lights = {LabelLine("HIT"), LabelLine("MSL")};
+    readonly Button personal = new ThemedButton {Text="Open My Telemetry",AutoSize=true,Visible=false};
+    readonly Label firstToken = LabelLine("Create your first token in My Telemetry on the website.");
+    Uri personalPage;
     readonly Label account = LabelLine("Checking saved token...");
     readonly Label sharingError = LabelLine("");
     DateTimeOffset? lastReceipt;
-    readonly TextBox token = new TextBox { UseSystemPasswordChar = true, Width = 245, MaxLength = 512, AccessibleName = "Wyvern client token" };
+    readonly TextBox token = new TextBox { UseSystemPasswordChar = true, Width = 245, MaxLength = 1024, AccessibleName = "Wyvern client token" };
     readonly Button connect = new ThemedButton { Text = "Save token", AutoSize = true };
     readonly Button toggle = new ThemedButton { Text = "Start sharing", AutoSize = true };
     bool polling, connected, verifying, running, stopping, closing, hasFeed;
     Dictionary<string,object> latest;
     readonly Label travel = LabelLine("");
+    readonly Button[] tabs = new Button[3];
+    readonly TableLayoutPanel previewCard = Card("Upload preview");
 
     static Label LabelLine(string text) {
         return new Label { Text = text, AutoSize = true, UseMnemonic = false, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 3, 0, 3) };
@@ -249,7 +254,6 @@ internal sealed class PilotApp : WyvernWindow
         var accountPage = new ScrollPage {Dock=DockStyle.Fill,AutoScroll=true};
         pages.Controls.Add(overview); pages.Controls.Add(fields); pages.Controls.Add(accountPage);
         var views = new Control[]{overview,fields,accountPage};
-        var tabs = new Button[3];
         string[] titles={"Overview","Local fields","Account"};
         Action<int> select = selected => {
             for(int i=0;i<views.Length;i++) {
@@ -264,7 +268,7 @@ internal sealed class PilotApp : WyvernWindow
             StyleButton(tabs[i],false); tabs[i].Click+=delegate {select(index);}; nav.Controls.Add(tabs[i]);
         }
         select(0);
-        var preview = Card("Local telemetry"); overview.Controls.Add(preview);
+        var preview = previewCard; overview.Controls.Add(preview);
         preview.Controls.Add(feed);
         UpdateFeedBadge(GameFeedStatus.State.Checking);
         preview.Controls.Add(readings);
@@ -316,7 +320,14 @@ internal sealed class PilotApp : WyvernWindow
         var live=Column(); live.BackColor=Canvas; live.Padding=new Padding(0,8,0,0); layout.Controls.Add(live);
 
         identity.Controls.Add(EntryRow(token,connect));
-        identity.Controls.Add(LabelLine("Create or rotate your token in My Telemetry on the website."));
+        identity.Controls.Add(firstToken);
+        StyleButton(personal,false);
+        identity.Controls.Add(personal);
+        personal.Click += delegate {
+            if (!connected || verifying || personalPage==null) return;
+            try { Process.Start(new ProcessStartInfo(personalPage.AbsoluteUri) {UseShellExecute=true}); }
+            catch (System.ComponentModel.Win32Exception) { MessageBox.Show("Could not open your default browser."); }
+        };
         var ptuNote = LabelLine("In Star Citizen’s FOIP options, enable Game Telemetry and select Local Only. Paste the game passphrase here.");
         ptuNote.ForeColor=Muted;
         gameSettings.SizeChanged+=delegate {
@@ -383,7 +394,11 @@ internal sealed class PilotApp : WyvernWindow
             }
             await Share();
         };
-        previewTimer.Tick += async delegate { await Preview(); };
+        previewTimer.Tick += async delegate {
+            if (running && lastReceipt.HasValue && DateTimeOffset.UtcNow-lastReceipt.Value>=TimeSpan.FromSeconds(30)) {
+                ClearReading(); Buttons();
+            } else await Preview();
+        };
         accountTimer.Tick += async delegate { await CheckIdleToken(); };
         Shown += async delegate { accountTimer.Start(); previewTimer.Start(); var firstReading = Preview(); await Verify(false); await firstReading; };
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
@@ -400,6 +415,9 @@ internal sealed class PilotApp : WyvernWindow
         SetBadge(tokenStatus, verifying ? "⋯" : connected ? "✓" : "○",
             verifying ? "Checking account" : connected ? "Account connected" : "Account disconnected",
             verifying ? BadgeTone.Waiting : connected ? BadgeTone.Good : BadgeTone.Neutral);
+        personal.Visible = connected && personalPage!=null;
+        personal.Enabled = !verifying;
+        firstToken.Visible = !verifying && !connected;
         connect.Enabled = !running && !verifying && token.TextLength > 0;
         token.ReadOnly=running || verifying;
         passphraseInput.ReadOnly=running;
@@ -410,6 +428,8 @@ internal sealed class PilotApp : WyvernWindow
         clearPassphrase.Enabled=!running && (gamePassphrase.Length>0 || passphraseStorageError);
         toggle.Enabled = !closing && (running ? !stopping : !verifying);
         bool fresh = lastReceipt.HasValue && DateTimeOffset.UtcNow-lastReceipt.Value < TimeSpan.FromSeconds(30);
+        tabs[1].Text=running ? "Shared fields" : "Local fields";
+        previewCard.Controls[0].Text=!running ? "Upload preview" : fresh ? "Shared telemetry" : "Awaiting server";
         toggle.Text = running ? (stopping ? "Stopping..." : !lastReceipt.HasValue ? "Starting… Cancel" :
             fresh ? "●  Stop sharing" : "Stop sharing (awaiting receipt)") : verifying ? "Checking token..." :
             !connected ? "Connect account" : !hasFeed ? (gameAuthRejected ? "Set game passphrase" : showFeedSetup ? "Hide feed setup" : "Set up game feed") : "Start sharing";
@@ -526,7 +546,18 @@ internal sealed class PilotApp : WyvernWindow
         return Run(shell,args,input,output,errors);
     }
 
+    static Uri PersonalPage(string line) {
+        if (!line.StartsWith("Website ",StringComparison.Ordinal)) return null;
+        Uri origin;
+        if (!Uri.TryCreate(line.Substring(8),UriKind.Absolute,out origin) ||
+            origin.Scheme!=Uri.UriSchemeHttps || origin.HostNameType!=UriHostNameType.Dns ||
+            !origin.IsDefaultPort || origin.UserInfo.Length!=0 ||
+            origin.GetLeftPart(UriPartial.Authority)!=line.Substring(8)) return null;
+        return new Uri(origin,"/personal");
+    }
+
     void NotifyTokenRejected() {
+        personalPage=null;
         connected = false;
         account.ForeColor = Color.FromArgb(245,207,131);
         account.Text = "Your saved token is no longer accepted. If you revoked or rotated it, open My Telemetry and paste a new token here.";
@@ -558,7 +589,11 @@ internal sealed class PilotApp : WyvernWindow
         account.ForeColor = Ink;
         account.Text = "Verifying token...";
         try {
-            int result = await Sender(save ? "Connect" : "Check",value,null,null);
+            Uri page=null;
+            int result = await Sender(save ? "Connect" : "Check",value,line => {
+                if (line.StartsWith("Website ",StringComparison.Ordinal)) page=PersonalPage(line);
+            },null);
+            personalPage=result==0 ? page : null;
             if (closing) return;
             connected = result == 0;
             if (result == 25 || result == 26) {
@@ -589,6 +624,7 @@ internal sealed class PilotApp : WyvernWindow
 
     void RenderFrame(Dictionary<string,object> frame, System.Collections.IList faces = null) {
         fields.UpdateFrame(frame);
+        RenderTravel(frame);
         Func<string,string> text = key => CockpitDisplay.Format(key,CockpitDisplay.Get(frame,key));
         string movement = text("movement_state"), model=text("ship_model"), state=text("ship_state");
         bool onFoot=movement=="on foot" || movement=="eva" || state=="on foot";
@@ -608,7 +644,7 @@ internal sealed class PilotApp : WyvernWindow
         signal.Visible=hasFeed && !healthy && (actor=="dead" || (movement!="seated" && downed));
         signal.Text=actor=="dead" ? "Dead" : "Downed";
         string crewRole=text("crew_role");
-        playerHealthMetric.Visible=!(aboard && (crewRole=="pilot" || crewRole=="gunner"));
+        playerHealthMetric.Visible=playerHealth!=null && !(aboard && (crewRole=="pilot" || crewRole=="gunner"));
         health.Text=text("player_health_pct"); gauge.SetLevel(CockpitDisplay.Get(frame,"player_health_pct"));
         var hull=RatioPercent(CockpitDisplay.Get(frame,"vehicle_health_raw"));
         var shields=CockpitDisplay.Get(frame,"ship_shield_pct");
@@ -626,9 +662,10 @@ internal sealed class PilotApp : WyvernWindow
         faceReading.Visible=reportedFaces.Count>0;
         faceReading.Text=String.Join("  ·  ",reportedFaces.ToArray());
         string[] keys={"hit","missile"};
-        indicators.Visible=aboard;
+        indicators.Visible=aboard && (CockpitDisplay.Get(frame,"warning_hit")!=null || CockpitDisplay.Get(frame,"warning_missile")!=null);
         for(int i=0;i<keys.Length;i++) {
             string status=text("warning_"+keys[i]); var light=lights[i];
+            light.Visible=status!="Unavailable";
             light.BackColor=status=="nominal" ? Color.FromArgb(16,59,52) : status.StartsWith("minor") ?
                 Color.FromArgb(255,223,136) : status.StartsWith("major") ? Color.FromArgb(166,35,52) : Canvas;
             light.ForeColor=status=="nominal" ? CockpitDisplay.Mint : status.StartsWith("minor") ? Canvas : status=="Unavailable" ? Muted : Ink;
@@ -644,30 +681,35 @@ internal sealed class PilotApp : WyvernWindow
         }
         detail.Text=String.Join("    /    ",parts.ToArray()); detail.Visible=parts.Count>0;
     }
-    void RenderTravel(Dictionary<string,object> info) {
-        var destination = CockpitDisplay.Get(info,"target") as string;
-        var arrival = CockpitDisplay.Get(info,"arrival") as Dictionary<string,object>;
-        var arrivedAt = CockpitDisplay.Get(arrival,"time");
-        string arrivalText = "";
-        if (arrivedAt != null) {
-            var localTime = DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(arrivedAt)).ToLocalTime();
-            var place = CockpitDisplay.Get(arrival,"name") as string;
-            arrivalText = "Last quantum arrival " + localTime.ToString("t") + (place == null ? "" : " · " + place);
+    void ClearReading() {
+        latest=null;
+        hasFeed=false;
+        readings.Visible=false;
+        fields.UpdateFrame(null);
+    }
+
+    void RenderTravel(Dictionary<string,object> frame) {
+        var state=CockpitDisplay.Get(frame,"quantum_state") as string;
+        travel.Visible=state=="traveling";
+        if (state!="traveling") { travel.Text=""; return; }
+        var items=new List<string>{"IN QUANTUM"};
+        var eta=CockpitDisplay.Get(frame,"quantum_eta_seconds");
+        if (eta!=null) {
+            int seconds=(int)Math.Round(Convert.ToDouble(eta));
+            items.Add("ETA "+seconds/60+":"+(seconds%60).ToString("00"));
         }
-        var state = CockpitDisplay.Get(info,"state") as string;
-        var spool = CockpitDisplay.Get(info,"spool_pct");
-        var calibration = CockpitDisplay.Get(info,"calibration_pct");
-        var eta = CockpitDisplay.Get(info,"eta_seconds");
-        var items=new List<string>();
-        if (state!=null && (state!="idle" || destination!=null)) items.Add("Quantum "+state);
-        if (destination!=null) items.Add(destination);
-        if (state=="aligning" || (state=="idle" && destination!=null)) {
-            if (spool!=null) items.Add("Spool "+CockpitDisplay.Format("spool_pct",spool));
-            if (calibration!=null) items.Add("Calibration "+CockpitDisplay.Format("calibration_pct",calibration));
+        var distance=CockpitDisplay.Get(frame,"quantum_remaining_m");
+        if (distance!=null) {
+            double m=Convert.ToDouble(distance);
+            items.Add(m>=1e9 ? (m/1e9).ToString("0.##")+" GM" : (m/1e6).ToString("0.##")+" MM");
         }
-        if (state=="traveling" && eta!=null) items.Add(Convert.ToDouble(eta).ToString("0")+" s");
-        travel.Text = items.Count==0 ? arrivalText : String.Join(" · ",items.ToArray());
-        travel.Visible = travel.Text.Length > 0;
+        var lines=new List<string>{String.Join("   ",items.ToArray())};
+        string to=CockpitDisplay.Get(frame,"quantum_destination") as string;
+        string from=CockpitDisplay.Get(frame,"quantum_origin") as string;
+        if (!String.IsNullOrEmpty(to)) lines.Add("To     "+to);
+        if (!String.IsNullOrEmpty(from)) lines.Add("From   "+from);
+        travel.ForeColor=Color.FromArgb(126,199,241);
+        travel.Text=String.Join(Environment.NewLine,lines.ToArray());
     }
     async void RefreshGamePassphrase() {
         gamePassphraseRevision++;
@@ -723,7 +765,6 @@ internal sealed class PilotApp : WyvernWindow
             gameAuthRejected = (string)preview["reason"] == "game_passphrase_required_or_rejected";
             UpdatePassphraseStatus();
             latest = frame;
-            RenderTravel(preview["travel"] as Dictionary<string,object>);
             var status = hasFeed ? GameFeedStatus.State.Live : await Task.Run((Func<GameFeedStatus.State>)GameFeedStatus.Read);
             if (closing || revision != gamePassphraseRevision) return;
             if (gameAuthRejected) SetBadge(feed,"!","Game passphrase required · Account",BadgeTone.Error);
@@ -738,7 +779,6 @@ internal sealed class PilotApp : WyvernWindow
             readings.Visible=false;
             feedSetup.Visible=showFeedSetup;
             RenderFrame(null);
-            RenderTravel(null);
         } finally {
             polling = false;
             if (!IsDisposed && !closing) {
@@ -794,22 +834,21 @@ internal sealed class PilotApp : WyvernWindow
         accountRevision++;
         stopSignal.Reset();
         running = true; stopping = false;
-        lastReceipt=null; ShowSharingError("");
+        lastReceipt=null; ClearReading(); ShowSharingError("");
         Buttons();
         string error = "";
         try {
             while (polling && !stopping) await Task.Delay(50);
             if (stopping) return;
             int code = await Sender("StreamCockpit",gamePassphrase + "\r\nSTREAM COCKPIT",line => {
-                const string previewPrefix = "Preview ";
+                const string previewPrefix = "Accepted ";
                 if (!stopping && line.StartsWith(previewPrefix,StringComparison.Ordinal)) {
-                    var preview = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line.Substring(previewPrefix.Length));
-                    latest = (Dictionary<string,object>)preview["reading"];
+                    latest = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line.Substring(previewPrefix.Length));
+                    lastReceipt=DateTimeOffset.UtcNow;
                     hasFeed = (string)latest["source_state"] == "available";
                     UpdateFeedBadge(hasFeed ? GameFeedStatus.State.Live : GameFeedStatus.State.Waiting);
                     readings.Visible=hasFeed;
                     feedSetup.Visible=showFeedSetup && !hasFeed;
-                    RenderTravel(preview["travel"] as Dictionary<string,object>);
                     RenderFrame(latest,CockpitDisplay.Get(latest,"shield_faces_pct") as System.Collections.IList);
                     Buttons();
                     return;
@@ -839,6 +878,7 @@ internal sealed class PilotApp : WyvernWindow
         } catch { ShowSharingError("Could not run the sender. Check My Telemetry for any active reading."); }
         finally {
             running = stopping = false;
+            ClearReading();
             Buttons();
             if (closing) Close();
         }

@@ -21,12 +21,12 @@ Keep the development executable in its build folder. The tests use fixtures and 
 
 1. In Star Citizen's game options, enable **Game Telemetry** and set **Local Services Access** to **Local Only**. Game Telemetry Actions are unnecessary.
 2. Copy the game telemetry passphrase into **Account** in the client. Select **Use passphrase**. Remembering the passphrase on this PC is optional.
-3. Check the local readings in **Overview** and **Local fields**. Some readings depend on the game build, seat and ship.
+3. Before sharing, **Overview** and **Local fields** preview the upload. While sharing, **Overview** and **Shared fields** show the last server-acknowledged values. Unavailable fields are hidden. Some readings depend on the game build, seat and ship.
 
 ## Share during an event
 
-1. On your organization's website, sign in to **My Telemetry** and create a signed client token. This build requires a website that issues tokens starting with `wvn2.`. If your site still issues older tokens, keep using the previous client until the site is updated.
-2. Paste that token into **Account** and choose **Save token**. The game passphrase and the Wyvern token are separate credentials.
+1. On your organization's website, sign in to **My Telemetry** and create a signed client token. New `wvn3.` tokens include the verified website address. Older `wvn2.` tokens can still upload without the website shortcut. If your site still issues older tokens, keep using the previous client until the site is updated.
+2. Paste that token into **Account** and choose **Save token**. Once verified, choose **Open My Telemetry** to return to your personal page. The game passphrase and the Wyvern token are separate credentials.
 3. Choose **Start sharing**, review the data and audience, then confirm. Use **Stop sharing** in the client or My Telemetry to stop. Closing the app also stops the sender.
 
 The sender normally checks for changes every three seconds and sends a heartbeat when idle. Urgent player events can be sent sooner. Unrefreshed readings expire from the live dashboard after 30 seconds.

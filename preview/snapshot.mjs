@@ -164,7 +164,7 @@ export function encodeCockpitSnapshot(frame, sequence) {
     if (key.startsWith('warning_')) value = frame.annunciators?.[key.slice(8)];
     if (key==='shield_faces_pct') value=shieldFacePercentages(frame);
     if (key==='ship_model') {
-      // Keep the existing upload format for deployed servers. The local preview can show any locale.
+      // Use the same validated model name for preview and upload.
       value=[value,frame.ship_class].find(name=>typeof name==='string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,127}$/.test(name));
     }
     data[key] = base.source_state === 'available' ? value ?? null : null;

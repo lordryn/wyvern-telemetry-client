@@ -247,11 +247,6 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                     $logDeath = Test-LocalDeath $cursor $current
                     if ($logDeath) { $current.actor_status = 'dead' }
                     Update-LocalRespawn $cursor $current ([datetime]::UtcNow)
-                    if ($DesktopParentId) {
-                        $preview = ConvertTo-Json -InputObject @{reading=$current; travel=$decoded.travel} -Depth 5 -Compress
-                        $preview = [regex]::Replace($preview,'[^\x00-\x7F]',{param($match) '\u{0:x4}' -f [int][char]$match.Value})
-                        Write-Output ('Preview ' + $preview)
-                    }
                     if (!$state.quantum_supported) {
                         foreach ($field in $quantumFields) { $current.PSObject.Properties.Remove($field) }
                     }
@@ -289,9 +284,21 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                     catch [OperationCanceledException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits }
                     if ($ack.sequence -ne $sequence -or $ack.lease_generation -ne $expectedGeneration -or
                         $ack.received_at -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$') { throw 'Unexpected cockpit receipt.' }
-                    if ($null -eq $lastReading) { $lastReading = $current }
+                    # Reconstruct the accepted snapshot from the exact body. Suppressed changes
+                    # must not leak into the UI or become the baseline for the next delta.
+                    $accepted = ConvertFrom-Json -InputObject $payload
+                    if ($null -eq $lastReading) { $lastReading = $accepted }
                     else {
-                        foreach ($key in $changes.Keys) { $lastReading.$key = $current.$key }
+                        foreach ($field in $accepted.PSObject.Properties) { $lastReading.($field.Name) = $field.Value }
+                    }
+                    if ($DesktopParentId) {
+                        $view = [ordered]@{}
+                        foreach ($field in $lastReading.PSObject.Properties) { $view[$field.Name]=$field.Value }
+                        if ($loss) { $view['ship_loss']=$loss }
+                        if ($killCredits) { $view['kill_credits']=$killCredits }
+                        $preview = ConvertTo-Json -InputObject $view -Depth 5 -Compress
+                        $preview = [regex]::Replace($preview,'[^\x00-\x7F]',{param($match) '\u{0:x4}' -f [int][char]$match.Value})
+                        Write-Output ('Accepted ' + $preview)
                     }
                     if ($logDeath) { $cursor.LocalDeathPending=$false }
                     if ($state.kill_credit_supported) { $cursor.KillCredits -= $killCredits }
@@ -368,20 +375,21 @@ if ($token -cmatch '\Awvn_client_[A-Za-z0-9_-]{43}\z') {
     throw 'This token needs a server address. Rotate it in My Telemetry and reconnect.'
 }
 $script:intakeOrigin = $null
-if ($token -and $token.Length -le 512 -and $token -cmatch '\Awvn2\.[A-Za-z0-9_-]{1,348}\.[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{86}\z') {
+if ($token -and $token.Length -le 1024 -and $token -cmatch '\A(?:wvn2|wvn3\.[A-Za-z0-9_-]{1,348})\.[A-Za-z0-9_-]{1,348}\.[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{86}\z') {
     $verifier = Join-Path $PSScriptRoot '../protocol/client-token.cjs'
     $env:NODE_OPTIONS = $null
     $env:NODE_PATH = $null
     $verified = $token | & $gameNode $verifier
-    if ($LASTEXITCODE -eq 0 -and $verified -is [string] -and $verified -cmatch '\Ahttps://[a-z0-9.-]+\z') {
-        $script:intakeOrigin = $verified
+    if ($LASTEXITCODE -eq 0 -and $verified -is [string]) {
+        $routes = ConvertFrom-Json -InputObject $verified
+        if ($routes.upload -cmatch '\Ahttps://[a-z0-9.-]+\z') { $script:intakeOrigin = $routes.upload }
     }
 }
 if (!$script:intakeOrigin) {
     if ($DesktopParentId) { exit 25 }
     throw 'Invalid token or untrusted server. Copy the complete token from My Telemetry.'
 }
-$bearer = 'wvn_client_' + $token.Split('.')[2]
+$bearer = 'wvn_client_' + $token.Split('.')[-2]
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect = $false
 $handler.UseCookies = $false
@@ -399,6 +407,7 @@ try {
         if ([int]$response.StatusCode -eq 401) { $script:tokenRejected = $true; throw 'Token rejected. Check your token and account access.' }
         if ([int]$response.StatusCode -ne 204) { throw 'Could not verify the token. Try again later.' }
         if ($Action -eq 'Connect') { [Wyvern.CredentialStore]::Write($token) }
+        if ($DesktopParentId -and $routes.website) { Write-Output ('Website ' + $routes.website) }
         Write-Output 'Client token verified.'
     } finally { $response.Dispose() }
  } catch {

@@ -1,5 +1,5 @@
 import {createInterface} from 'node:readline';
-import {encodeGameSnapshot,encodeCockpitSnapshot,ratioToPercent,escapePipeJson,createCockpitCadence,queueCasualtyFrame,trackQuantum} from './snapshot.mjs';
+import {encodeGameSnapshot,encodeCockpitSnapshot,escapePipeJson,createCockpitCadence,queueCasualtyFrame,trackQuantum} from './snapshot.mjs';
 import grpc from '@grpc/grpc-js';
 import {previewFrame} from './frame.mjs';
 import {withLogLocation,quantumDestinationFromLog} from './location-log.mjs';
@@ -107,17 +107,6 @@ async function checkLocation(seconds) {
   console.log(JSON.stringify({counts,ended,observations:[...observations.values()]},null,2));
 }
 
-function localTravel(frame) {
-  const quantum = frame.quantum_travel;
-  return quantum && quantum.state && quantum.state !== 'off' ? {
-    ...frame.local_travel, state:quantum.state,
-    target:frame.local_quantum_destination ?? frame.local_travel?.target ?? null,
-    spool_pct:ratioToPercent(quantum.spool_raw),
-    calibration_pct:ratioToPercent(quantum.calibration_raw),
-    eta_seconds:quantum.eta_seconds
-  } : frame.local_travel ?? null;
-}
-
 async function serveCockpit(includeLocalPreview) {
   let stream, retry, latest, received, onFirstFrame, authRejected;
   let casualty={}, quantum={};
@@ -172,7 +161,7 @@ async function serveCockpit(includeLocalPreview) {
         located.quantum_destination=fromLog ?? frame.local_quantum_target_id ?? null;
       }
       const payload=encodeCockpitSnapshot(located,Number(line)).toString('utf8');
-      const message=includeLocalPreview ? JSON.stringify({reading:JSON.parse(payload),travel:localTravel(located)}) : payload;
+      const message=includeLocalPreview ? JSON.stringify({reading:JSON.parse(payload)}) : payload;
       console.log(escapePipeJson(message));
     }
   } finally {
@@ -218,15 +207,11 @@ try {
   } else if (process.argv.length === 3 && process.argv[2] === '--snapshot') {
     console.log(encodeGameSnapshot(await readFrame(),1).toString('utf8'));
   } else if (process.argv.length === 3 && ['--desktop-preview','--desktop-preview-faces'].includes(process.argv[2])) {
-    const frame = await withLogLocation(await readFrame(),process.env,true);
-    const reading = JSON.parse(encodeCockpitSnapshot(frame,1));
-    const travel=localTravel(frame);
-    const shield_faces=reading.shield_faces_pct;
-    delete reading.client_fps;
-    delete reading.ping_ms;
+    const frame = await withLogLocation(await readFrame(),process.env,false);
+    const trip = trackQuantum({},frame,performance.now());
+    const reading = JSON.parse(encodeCockpitSnapshot({...frame,...trip.reading},1));
     if (process.argv[2] === '--desktop-preview') delete reading.shield_faces_pct;
-    reading.ship_model = frame.ship_model ?? null;
-    console.log(escapePipeJson(JSON.stringify({reading,reason:frame.reason ?? null,travel,shield_faces})));
+    console.log(escapePipeJson(JSON.stringify({reading,reason:frame.reason ?? null})));
   } else if ([3,4].includes(process.argv.length) && process.argv[2] === '--cockpit') {
     const frame=await readFrame();
     if (stdinPassphrase && frame.reason === 'game_passphrase_required_or_rejected') console.log('!game-passphrase');

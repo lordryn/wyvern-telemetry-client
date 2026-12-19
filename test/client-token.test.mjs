@@ -3,11 +3,27 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync,randomBytes,sign} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {verifiedOrigin} from '../protocol/client-token.cjs';
+import {verifiedRoutes} from '../protocol/client-token.cjs';
 
 const {privateKey,publicKey}=generateKeyPairSync('ed25519');
 const key=publicKey.export({type:'spki',format:'der'}).toString('base64');
 const origin='https://feed.example.test';
+const verifiedOrigin=(token,pin)=>verifiedRoutes(token,pin)?.upload ?? null;
+test('only a separately signed HTTPS website can supply the personal link',()=>{
+  const member='https://account.example.test';
+  const encode=s=>Buffer.from(s).toString('base64url');
+  function signed(site){
+    const body=['wvn3',encode(origin),encode(site),randomBytes(32).toString('base64url')].join('.');
+    return body+'.'+sign(null,Buffer.from(body),privateKey).toString('base64url');
+  }
+  const token=signed(member);
+  assert.deepEqual(verifiedRoutes(token,key),{upload:origin,website:member});
+  assert.equal(verifiedRoutes(token.replace(encode(member),encode(origin)),key),null);
+  for(const site of [member+'/redirect',member+'?token=x','http://account.example.test','https://user@account.example.test','']) {
+    assert.equal(verifiedRoutes(signed(site),key),null);
+  }
+  assert.deepEqual(verifiedRoutes(issue(),key),{upload:origin,website:null});
+});
 function issue(host=origin, version='wvn2') {
   const body=[version,Buffer.from(host).toString('base64url'),randomBytes(32).toString('base64url')].join('.');
   return body+'.'+sign(null,Buffer.from(body),privateKey).toString('base64url');

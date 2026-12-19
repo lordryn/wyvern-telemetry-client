@@ -7,25 +7,29 @@ function validOrigin(value) {
   try { return new URL(value).origin === value; } catch { return false; }
 }
 
-function verifiedOrigin(token, publicKey=pinnedKey) {
-  if (typeof token!=='string' || token.length>512 ||
-      !/^wvn2\.[A-Za-z0-9_-]{1,348}\.[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{86}$/.test(token)) return null;
-  const [version,address,secret,sig]=token.split('.');
+function verifiedRoutes(token, publicKey=pinnedKey) {
+  if (typeof token!=='string' || token.length>1024) return null;
+  const parts=token.split('.');
+  const version=parts.shift(), sig=parts.pop(), secret=parts.pop();
+  if (!((version==='wvn2' && parts.length===1) || (version==='wvn3' && parts.length===2))) return null;
   const canonical=s=>Buffer.from(s,'base64url').toString('base64url')===s;
-  if (![address,secret,sig].every(canonical)) return null;
+  if (sig.length!==86 || secret.length!==43 || !canonical(sig) || !canonical(secret) ||
+      parts.some(s=>!s || s.length>348 || !canonical(s))) return null;
   const key=createPublicKey({key:Buffer.from(publicKey,'base64'),type:'spki',format:'der'});
-  if (!verify(null,Buffer.from([version,address,secret].join('.')),key,Buffer.from(sig,'base64url'))) return null;
-  const origin=Buffer.from(address,'base64url').toString('utf8');
-  return validOrigin(origin) ? origin : null;
+  const body=[version,...parts,secret].join('.');
+  if (!verify(null,Buffer.from(body),key,Buffer.from(sig,'base64url'))) return null;
+  const origins=parts.map(s=>Buffer.from(s,'base64url').toString('utf8'));
+  if (!origins.every(validOrigin)) return null;
+  return {upload:origins[0],website:origins[1] ?? null};
 }
-module.exports={verifiedOrigin};
+module.exports={verifiedRoutes};
 
-// Read the token through stdin only. Never print a credential or accept a key from the caller.
+// Only verified origins can reach stdout. Never pass a credential in a browser URL.
 if (require.main===module) {
   try {
     const raw=require('node:fs').readFileSync(0,'utf8');
-    const origin=verifiedOrigin(raw.replace(/\r?\n$/,''));
-    if (!origin) process.exitCode=25;
-    else process.stdout.write(origin+'\n');
+    const routes=verifiedRoutes(raw.replace(/\r?\n$/,''));
+    if (!routes) process.exitCode=25;
+    else process.stdout.write(JSON.stringify(routes)+'\n');
   } catch { process.exitCode=25; }
 }

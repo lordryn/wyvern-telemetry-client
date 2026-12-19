@@ -36,7 +36,7 @@ internal static class CockpitDisplay
             (key.EndsWith("_pct",StringComparison.Ordinal) ? "%" : "");
     }
     static string Group(string key) {
-        if (key.StartsWith("warning_") || key == "ship_loss") return "Alerts";
+        if (key.StartsWith("warning_") || key == "ship_loss" || key == "kill_credits") return "Alerts";
         switch(key) {
             case "schema_version": case "sequence": case "source_state": return "Transmission";
             case "quantum_state": case "quantum_origin": case "quantum_destination":
@@ -63,6 +63,8 @@ internal static class CockpitDisplay
             case "ship_speed_raw": return "Speed (raw)";
             case "warning_shields": return "Shield warning light";
             case "server_fps": return "Server FPS";
+            case "kill_credits": return "Credited kills";
+            case "ship_loss": return "Ship loss";
             case "quantum_state": return "Status";
             case "quantum_origin": return "Departure";
             case "quantum_destination": return "Destination";
@@ -94,11 +96,22 @@ internal static class CockpitDisplay
             Columns[0].FillWeight=52; Columns[1].FillWeight=48;
             AccessibleName="Telemetry fields"; DoubleBuffered=true;
         }
-        public void UpdateFrame(Dictionary<string,object> frame) {
-            if (frame==null) { Rows.Clear(); values.Clear(); return; }
+        public void UpdateFrame(Dictionary<string,object> reading) {
+            var frame = new Dictionary<string,object>();
+            if (reading!=null) foreach (var field in reading) {
+                if (field.Value!=null && field.Key!="schema_version" && field.Key!="sequence" && field.Key!="source_state")
+                    frame.Add(field.Key,field.Value);
+            }
+            if (frame.Count==0) {
+                Rows.Clear(); values.Clear();
+                Rows.Add("No readings", "");
+                ClearSelection();
+                return;
+            }
             bool rebuild = values.Count != frame.Count;
             foreach (string key in frame.Keys) if (!values.ContainsKey(key)) rebuild=true;
             if (rebuild) {
+                int scroll=FirstDisplayedScrollingRowIndex;
                 Rows.Clear(); values.Clear();
                 foreach(string group in groups) {
                     bool first=true;
@@ -113,6 +126,7 @@ internal static class CockpitDisplay
                     }
                 }
                 ClearSelection();
+                if (scroll>0 && Visible && Rows.Count>0) FirstDisplayedScrollingRowIndex=Math.Min(scroll,Rows.Count-1);
             }
             foreach(var field in frame) {
                 var cell=values[field.Key].Cells[1];
