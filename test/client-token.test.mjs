@@ -1,9 +1,12 @@
 import {test} from 'node:test';
+import {copyFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,randomBytes,sign} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {verifiedRoutes} from '../protocol/client-token.cjs';
+import {verifiedRoutes,verifiedLegacyRoutes} from '../protocol/client-token.cjs';
 
 const {privateKey,publicKey}=generateKeyPairSync('ed25519');
 const key=publicKey.export({type:'spki',format:'der'}).toString('base64');
@@ -56,12 +59,29 @@ test('production verifier ignores caller keys and prints nothing on rejection',(
   assert.equal(result.status,25);
   assert.equal(result.stdout+result.stderr,'');
 });
+test('compatibility profile is signed separately from client credentials',()=>{
+  const website='https://member.example.test';
+  const encode=s=>Buffer.from(s).toString('base64url');
+  const body=['wvn-route-v1',encode(origin),encode(website)].join('.');
+  const profile=body+'.'+sign(null,Buffer.from(body),privateKey).toString('base64url');
+  assert.deepEqual(verifiedLegacyRoutes(profile,key),{upload:origin,website});
+  assert.equal(verifiedLegacyRoutes(profile),null);
+  assert.equal(verifiedLegacyRoutes(profile.replace(encode(origin),encode(website)),key),null);
+  assert.equal(verifiedLegacyRoutes(issue(),key),null);
+  assert.equal(verifiedRoutes(profile,key),null);
+});
 test('Windows rejects legacy and untrusted tokens before any connection', {skip:process.platform!=='win32'},()=>{
-  const file=fileURLToPath(new URL('../windows/Client-Token.ps1',import.meta.url));
+  // Never run the rejection fixture against a configured development profile.
+  const src=fileURLToPath(new URL('../windows/',import.meta.url));
+  const dir=mkdtempSync(join(tmpdir(),'wyvern-no-profile-'));
+  const file=join(dir,'Client-Token.ps1');
+  try {
+  for (const name of ['Client-Token.ps1','ShipLoss.ps1']) copyFileSync(join(src,name),join(dir,name));
   for(const [value,code] of [[issue(),25],['wvn_client_'+randomBytes(32).toString('base64url'),26]]){
     const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',file,
       '-Action','Connect','-DesktopParentId',String(process.pid)],{input:value+'\r\n',encoding:'utf8'});
     assert.equal(result.status,code);
     assert.equal((result.stdout+result.stderr).includes(value),false);
   }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });

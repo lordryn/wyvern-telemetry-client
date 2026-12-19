@@ -22,13 +22,28 @@ function verifiedRoutes(token, publicKey=pinnedKey) {
   if (!origins.every(validOrigin)) return null;
   return {upload:origins[0],website:origins[1] ?? null};
 }
-module.exports={verifiedRoutes};
+// A development checkout may have a separate signed routing file while the
+// issuer is still returning opaque credentials. It never contains a credential.
+function verifiedLegacyRoutes(record,publicKey=pinnedKey) {
+  if (typeof record!=='string' || record.length>1024) return null;
+  const parts=record.split('.');
+  if (parts.length!==4 || parts[0]!=='wvn-route-v1') return null;
+  const sig=parts.pop();
+  const signature=Buffer.from(sig,'base64url');
+  if (signature.length!==64 || signature.toString('base64url')!==sig) return null;
+  const key=createPublicKey({key:Buffer.from(publicKey,'base64'),type:'spki',format:'der'});
+  if (!verify(null,Buffer.from(parts.join('.')),key,signature)) return null;
+  const [upload,website]=parts.slice(1).map(s=>Buffer.from(s,'base64url').toString('utf8'));
+  return validOrigin(upload) && validOrigin(website) ? {upload,website} : null;
+}
+module.exports={verifiedRoutes,verifiedLegacyRoutes};
 
 // Only verified origins can reach stdout. Never pass a credential in a browser URL.
 if (require.main===module) {
   try {
     const raw=require('node:fs').readFileSync(0,'utf8');
-    const routes=verifiedRoutes(raw.replace(/\r?\n$/,''));
+    const check=process.argv[2]==='--legacy-profile' ? verifiedLegacyRoutes : verifiedRoutes;
+    const routes=check(raw.replace(/\r?\n$/,''));
     if (!routes) process.exitCode=25;
     else process.stdout.write(JSON.stringify(routes)+'\n');
   } catch { process.exitCode=25; }

@@ -370,26 +370,32 @@ if ($Action -ne 'Connect') {
     }
 }
 # Verify the complete signed connection token offline before creating an HTTP client.
-if ($token -cmatch '\Awvn_client_[A-Za-z0-9_-]{43}\z') {
-    if ($DesktopParentId) { exit 26 }
-    throw 'This token needs a server address. Rotate it in My Telemetry and reconnect.'
-}
+$legacy = $token -cmatch '\Awvn_client_[A-Za-z0-9_-]{43}\z'
 $script:intakeOrigin = $null
-if ($token -and $token.Length -le 1024 -and $token -cmatch '\A(?:wvn2|wvn3\.[A-Za-z0-9_-]{1,348})\.[A-Za-z0-9_-]{1,348}\.[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{86}\z') {
-    $verifier = Join-Path $PSScriptRoot '../protocol/client-token.cjs'
-    $env:NODE_OPTIONS = $null
-    $env:NODE_PATH = $null
-    $verified = $token | & $gameNode $verifier
-    if ($LASTEXITCODE -eq 0 -and $verified -is [string]) {
-        $routes = ConvertFrom-Json -InputObject $verified
-        if ($routes.upload -cmatch '\Ahttps://[a-z0-9.-]+\z') { $script:intakeOrigin = $routes.upload }
+$verifier = Join-Path $PSScriptRoot '../protocol/client-token.cjs'
+$env:NODE_OPTIONS = $null
+$env:NODE_PATH = $null
+$verified = $null
+if ($legacy) {
+    $profilePath = Join-Path $PSScriptRoot 'bin/legacy-route.signed'
+    if ($RequireBundledRuntime -or !(Test-Path -LiteralPath $profilePath -PathType Leaf)) {
+        if ($DesktopParentId) { exit 26 }
+        throw 'The site issued a token without routing information. Use a compatible client until the site is updated.'
     }
+    $profileText = [IO.File]::ReadAllText($profilePath)
+    $verified = $profileText | & $gameNode $verifier --legacy-profile
+} elseif ($token -and $token.Length -le 1024 -and $token -cmatch '\A(?:wvn2|wvn3\.[A-Za-z0-9_-]{1,348})\.[A-Za-z0-9_-]{1,348}\.[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{86}\z') {
+    $verified = $token | & $gameNode $verifier
+}
+if ($LASTEXITCODE -eq 0 -and $verified -is [string]) {
+    $routes = ConvertFrom-Json -InputObject $verified
+    if ($routes.upload -cmatch '\Ahttps://[a-z0-9.-]+\z') { $script:intakeOrigin = $routes.upload }
 }
 if (!$script:intakeOrigin) {
     if ($DesktopParentId) { exit 25 }
     throw 'Invalid token or untrusted server. Copy the complete token from My Telemetry.'
 }
-$bearer = 'wvn_client_' + $token.Split('.')[-2]
+$bearer = if ($legacy) { $token } else { 'wvn_client_' + $token.Split('.')[-2] }
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect = $false
 $handler.UseCookies = $false

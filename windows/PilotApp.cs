@@ -598,7 +598,7 @@ internal sealed class PilotApp : WyvernWindow
             connected = result == 0;
             if (result == 25 || result == 26) {
                 account.ForeColor = Color.FromArgb(245,207,131);
-                account.Text = result == 26 ? "Older token. Rotate it in My Telemetry and paste the new one here."
+                account.Text = result == 26 ? "This site still issues older tokens. Use a compatible build until the site is updated."
                     : "Invalid token or untrusted server. Copy the full token from My Telemetry.";
                 return;
             }
@@ -611,7 +611,7 @@ internal sealed class PilotApp : WyvernWindow
                 return;
             }
             if (connected && save) ShowSharingError("");
-            account.Text = connected ? "Connected with your saved token." : "Token could not be verified. Check your connection or paste a token from My Telemetry.";
+            account.Text = connected ? (save ? "New token verified and saved." : "Connected with your saved token.") : "Token could not be verified. Check your connection or paste a token from My Telemetry.";
         } catch { connected = false; account.Text = "Could not open the Windows token client."; }
         finally { verifying = false; if (!IsDisposed) Buttons(); }
     }
