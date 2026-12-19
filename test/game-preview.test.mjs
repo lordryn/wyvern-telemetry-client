@@ -1,25 +1,36 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
+
+test('5.0 refuses missing or malformed passphrases before streaming', () => {
+  for (const [args,input] of [[[], ''], [['--passphrase-stdin'], '\n'], [['--passphrase-stdin'], ' invalid-example\n']]) {
+    const result=spawnSync(process.execPath,['preview/game.mjs',...args,'--stream-cockpit'],{input,encoding:'utf8',timeout:5000});
+    assert.equal(result.status,24);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,/passphrase/);
+    assert.doesNotMatch(result.stderr,/invalid-example/);
+  }
+});
 import {previewFrame} from '../preview/frame.mjs';
 import {encodeCockpitSnapshot,escapePipeJson} from '../preview/snapshot.mjs';
 
 test('proto3 zeroes are readings when their containing record exists', () => {
   // SDK tags: actor vitals with max 100, vehicle flight instruments with only optional quantum fuel.
   const frame = previewFrame(Buffer.from(
-    '32090a070a05150000c8421a0b120942071a051d00000000','hex'),false,true);
+    '32090a070a05150000c8421a0b120942071a051d00000000','hex'));
   const shared = JSON.parse(encodeCockpitSnapshot(frame,1));
   assert.equal(shared.player_health_pct,0);
   assert.deepEqual([shared.ship_speed_raw,shared.hydrogen_fuel_pct,shared.quantum_fuel_raw,
     shared.heading_raw,shared.vertical_speed_raw,shared.radar_altitude_raw],[0,0,0,0,0,0]);
   assert.equal(shared.altitude_raw,null);
   assert.equal(shared.boost_reserve_pct,null);
-  const absent = previewFrame(Buffer.alloc(0),false,true);
+  const absent = previewFrame(Buffer.alloc(0));
   assert.deepEqual([absent.health_current,absent.ship_speed_raw,absent.hydrogen_fuel_pct],[null,null,null]);
 });
 
 test('reads the SDK loading state and actor presence for local casualty detection', () => {
   const game=Buffer.from('4a0e08021a0a53435f44656661756c74','hex');
-  const loading=previewFrame(game,false,true);
+  const loading=previewFrame(game);
   assert.equal(loading.game_state,'loading');
   assert.equal(loading.game_mode,'SC_Default');
   assert.equal(loading.actor_present,false);
@@ -72,7 +83,7 @@ test('absent values remain unknown and unrelated fields stay out of the output',
 test('distinguishes an omitted landed flag in a flight record from a missing record', () => {
   const present = previewFrame(Buffer.from('1a06120442020a00','hex'));
   assert.equal(present.flight_state_present,true);
-  assert.equal(present.landed_flag,null);
+  assert.equal(present.landed_flag,false);
   assert.equal(previewFrame(Buffer.alloc(0)).flight_state_present,false);
 });
 
@@ -129,7 +140,7 @@ test('keeps hydrogen fuel in reported units, including zero', () => {
 test('reads quantum fuel independently of hydrogen', () => {
   const frame = previewFrame(Buffer.from('1a0b120942071a051d0000403f','hex'));
   assert.equal(frame.quantum_fuel_raw,0.75);
-  assert.equal(frame.hydrogen_fuel_pct,null);
+  assert.equal(frame.hydrogen_fuel_pct,0);
 });
 
 test('reads ship speed including an explicit stationary value', () => {
@@ -144,7 +155,7 @@ test('reads heading independently of speed, including explicit north', () => {
   for (const [wire, expected] of [['00000000',0],['0000b442',90]]) {
     const frame = previewFrame(Buffer.from(prefix + wire,'hex'));
     assert.equal(frame.heading_raw,expected);
-    assert.equal(frame.ship_speed_raw,null);
+    assert.equal(frame.ship_speed_raw,0);
   }
 });
 
@@ -161,7 +172,7 @@ test('reads boost engagement and raw reserve independently', () => {
   assert.equal(active.boost_reserve_raw,0.5);
   assert.equal(active.boost_reserve_pct,50);
   const empty = previewFrame(Buffer.from('1a0d120b42091a072a051d00000000','hex'));
-  assert.equal(empty.boost_engaged,null);
+  assert.equal(empty.boost_engaged,false);
   assert.equal(empty.boost_reserve_raw,0);
   assert.equal(empty.boost_reserve_pct,0);
 });
@@ -170,7 +181,7 @@ test('reads current G-meter value independently of the maximum', () => {
   const frame = previewFrame(Buffer.from('1a0d120b42091a0722050d0000c03f','hex'));
   assert.equal(frame.g_load_raw,1.5);
   const maxOnly = previewFrame(Buffer.from('1a0d120b42091a072205150000c03f','hex'));
-  assert.equal(maxOnly.g_load_raw,null);
+  assert.equal(maxOnly.g_load_raw,0);
 });
 
 test('keeps coupled mode availability separate from an omitted or explicit active flag', () => {
@@ -233,7 +244,7 @@ test('shares a mining base name containing a hash for both location and quantum 
   const hierarchy=Buffer.concat([message(1,namedPlace('Stanton')),message(1,namedPlace(name))]);
   const actor=message(6,message(2,message(6,hierarchy)));
   const jump=message(3,message(2,message(13,Buffer.concat([Buffer.from([8,4]),message(4,namedPlace(name))]))));
-  const frame=previewFrame(Buffer.concat([actor,jump]),false,true);
+  const frame=previewFrame(Buffer.concat([actor,jump]));
   assert.equal(frame.location_path,'Stanton › '+name);
   const quantum=trackQuantum({},frame,0);
   const shared=JSON.parse(encodeCockpitSnapshot({...frame,...quantum.reading},1));

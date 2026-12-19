@@ -80,7 +80,7 @@ export function queueCasualtyFrame(previous, frame, now, cadence) {
   const downedMode=downed && frame.source_state==='available' && frame.game_state!=='front_end' && !modeChanged
     ? (previous.downedMode ?? (frame.game_state==='in_game' && frame.actor_present ? frame.game_mode : null))
     : null;
-  // During a PTU respawn the game can stay in_game while removing the old actor.
+  // During a respawn the game can stay in_game while removing the old actor.
   // Require the same active mode and sustained absence on the connected stream.
   const actorMissingAt=downedMode && ['in_game','loading'].includes(frame.game_state) &&
     frame.game_mode===downedMode && frame.actor_present===false

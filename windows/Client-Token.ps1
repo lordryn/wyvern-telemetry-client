@@ -127,13 +127,21 @@ function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $nul
 }
 
 function Invoke-SharingTest($http, $credential, $mode, $payload) {
-    $gamePassphrase = ''
-    if ($desktopStop) { $gamePassphrase = [Console]::ReadLine() }
     if ($mode -in @('ShareCockpit','StreamCockpit')) {
+        if ($desktopStop) {
+            $gamePassphrase = [Console]::ReadLine()
+        } else {
+            $inputPhrase = Read-Host 'Star Citizen 5.0 game telemetry passphrase' -AsSecureString
+            $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($inputPhrase)
+            try { $gamePassphrase = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr); $inputPhrase.Dispose() }
+        }
+        if (!$gamePassphrase -or $gamePassphrase -cnotmatch '\A[ -~]{1,128}\z' -or $gamePassphrase.Trim() -cne $gamePassphrase) {
+            $script:gamePassphraseRejected = $true
+            throw 'A game telemetry passphrase is required.'
+        }
         $previewScript = Join-Path $PSScriptRoot '../preview/game.mjs'
-        $payload = if ($desktopStop) {
-            ([string]$gamePassphrase) | & $gameNode $previewScript --passphrase-stdin --cockpit
-        } else { & $gameNode $previewScript --cockpit }
+        $payload = $gamePassphrase | & $gameNode $previewScript --passphrase-stdin --cockpit
         if ($payload -eq '!game-passphrase') {
             $script:gamePassphraseRejected = $true
             throw 'Game telemetry passphrase declined.'

@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {MAX_UPLOAD_BYTES, parseReceipt, parseSnapshot} from '../protocol/snapshot.mjs';
 
 // One disposable receiver per rehearsal. It accepts only this process's local requests.
-const payload = execFileSync(process.execPath,[fileURLToPath(new URL('./game.mjs',import.meta.url)), '--snapshot']);
+if (process.argv[2] !== '--passphrase-stdin' || process.stdin.isTTY) throw new Error('Pipe the game passphrase via --passphrase-stdin.');
+const payload = execFileSync(process.execPath,[fileURLToPath(new URL('./game.mjs',import.meta.url)), '--passphrase-stdin', '--snapshot'],{stdio:['inherit','pipe','inherit']});
 const snapshot = parseSnapshot(payload);
 const secret = randomUUID();
 let started = false;

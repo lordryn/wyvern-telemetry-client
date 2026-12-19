@@ -20,4 +20,4 @@ The Windows sender verifies the signature with its bundled public key before con
 
 ## Development
 
-Use synthetic test data. Keep credentials, raw logs, private keys and generated packages outside version control. Never add production secrets to pull request workflows. Only distribute releases after verifying the expected publisher and timestamp.
+Use synthetic test data. Keep credentials, raw logs, private keys and generated packages outside version control. Never add production secrets to pull request workflows. Label unsigned previews clearly. Verify the expected publisher and timestamp before distributing signed builds.

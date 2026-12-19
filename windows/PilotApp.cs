@@ -56,8 +56,6 @@ internal sealed class PilotApp : WyvernWindow
     bool checkingSavedToken;
     readonly Label feed = LabelLine("");
     readonly TableLayoutPanel feedSetup = Card("Game feed setup");
-    readonly Label feedSetupMessage = LabelLine("");
-    readonly Button enableFeed = new ThemedButton { Text = "Enable legacy feed", AutoSize = true };
     bool showFeedSetup, gameAuthRejected;
     string gamePassphrase = "";
     int gamePassphraseRevision;
@@ -73,7 +71,6 @@ internal sealed class PilotApp : WyvernWindow
     bool passphraseRemembered;
     bool passphraseStorageError;
     readonly TableLayoutPanel readings = Column();
-    readonly Label savedFlag = LabelLine("");
     readonly Label health = LabelLine("Unavailable"), ship = Heading("Awaiting instruments"), context = LabelLine("");
     readonly Label signal = LabelLine(""), detail = LabelLine(""), tokenStatus = LabelLine("");
     readonly CockpitDisplay.HealthBar gauge = new CockpitDisplay.HealthBar();
@@ -280,15 +277,10 @@ internal sealed class PilotApp : WyvernWindow
         StyleButton(openGameAccount,true);
         openGameAccount.Click+=delegate {select(2);passphraseInput.Focus();};
         feedSetup.Controls.Add(openGameAccount);
-        feedSetup.Controls.Add(feedSetupMessage);
-        StyleButton(enableFeed,false);
-        enableFeed.Anchor=AnchorStyles.Left;
-        feedSetup.Controls.Add(enableFeed);
         feedSetup.Visible=false;
         readings.Visible=false;
-        enableFeed.Click+=delegate { SaveGameFeedSetting(); };
         feedSetup.SizeChanged+=delegate {
-            feedSetupMessage.MaximumSize=new Size(Math.Max(100,feedSetup.ClientSize.Width-feedSetup.Padding.Horizontal),0);
+            setupInstructions.MaximumSize=new Size(Math.Max(100,feedSetup.ClientSize.Width-feedSetup.Padding.Horizontal),0);
         };
 
         ship.Font=new Font("Bahnschrift SemiCondensed",21,FontStyle.Bold);
@@ -316,7 +308,6 @@ internal sealed class PilotApp : WyvernWindow
         var accountSections=Column(); accountPage.Controls.Add(accountSections);
         var identity=Card("Wyvern account"); accountSections.Controls.Add(identity); identity.Controls.Add(account);
         var gameSettings=Card("Star Citizen 5.0 game feed"); accountSections.Controls.Add(gameSettings);
-        var legacySettings=Card("Legacy LIVE game feed"); accountSections.Controls.Add(legacySettings);
         var live=Column(); live.BackColor=Canvas; live.Padding=new Padding(0,8,0,0); layout.Controls.Add(live);
 
         identity.Controls.Add(EntryRow(token,connect));
@@ -328,12 +319,12 @@ internal sealed class PilotApp : WyvernWindow
             try { Process.Start(new ProcessStartInfo(personalPage.AbsoluteUri) {UseShellExecute=true}); }
             catch (System.ComponentModel.Win32Exception) { MessageBox.Show("Could not open your default browser."); }
         };
-        var ptuNote = LabelLine("In Star Citizen’s FOIP options, enable Game Telemetry and select Local Only. Paste the game passphrase here.");
-        ptuNote.ForeColor=Muted;
+        var gameNote = LabelLine("In Star Citizen’s FOIP options, enable Game Telemetry and select Local Only. Paste the game passphrase here.");
+        gameNote.ForeColor=Muted;
         gameSettings.SizeChanged+=delegate {
-            ptuNote.MaximumSize=new Size(Math.Max(80,gameSettings.ClientSize.Width-gameSettings.Padding.Horizontal),0);
+            gameNote.MaximumSize=new Size(Math.Max(80,gameSettings.ClientSize.Width-gameSettings.Padding.Horizontal),0);
         };
-        gameSettings.Controls.Add(ptuNote);
+        gameSettings.Controls.Add(gameNote);
         StyleButton(applyPassphrase,true);
         StyleButton(clearPassphrase,false);
         gameSettings.Controls.Add(EntryRow(passphraseInput,applyPassphrase,clearPassphrase));
@@ -368,11 +359,6 @@ internal sealed class PilotApp : WyvernWindow
             passphraseInput.Clear();
             RefreshGamePassphrase();
         };
-        legacySettings.Controls.Add(savedFlag);
-        var startupNote = LabelLine("Lets Star Citizen offer telemetry when you launch it.");
-        startupNote.ForeColor=Muted;
-        legacySettings.Controls.Add(startupNote);
-        UpdateSavedFlag();
         sharingError.Visible=false; sharingError.ForeColor=Color.LightCoral; live.Controls.Add(sharingError);
         toggle.Anchor = AnchorStyles.Left; live.Controls.Add(toggle);
         token.TextChanged += delegate { Buttons(); };
@@ -386,9 +372,9 @@ internal sealed class PilotApp : WyvernWindow
             }
             if (!hasFeed) {
                 select(0);
-                if (gameAuthRejected) { select(2); passphraseInput.Focus(); return; }
+                if (gameAuthRejected || gamePassphrase.Length==0) { select(2); passphraseInput.Focus(); return; }
                 showFeedSetup=!showFeedSetup;
-                UpdateGameFeedSetup();
+                feedSetup.Visible=showFeedSetup;
                 Buttons();
                 return;
             }
@@ -432,7 +418,7 @@ internal sealed class PilotApp : WyvernWindow
         previewCard.Controls[0].Text=!running ? "Upload preview" : fresh ? "Shared telemetry" : "Awaiting server";
         toggle.Text = running ? (stopping ? "Stopping..." : !lastReceipt.HasValue ? "Starting… Cancel" :
             fresh ? "●  Stop sharing" : "Stop sharing (awaiting receipt)") : verifying ? "Checking token..." :
-            !connected ? "Connect account" : !hasFeed ? (gameAuthRejected ? "Set game passphrase" : showFeedSetup ? "Hide feed setup" : "Set up game feed") : "Start sharing";
+            !connected ? "Connect account" : !hasFeed ? ((gameAuthRejected || gamePassphrase.Length==0) ? "Set game passphrase" : showFeedSetup ? "Hide feed setup" : "Set up game feed") : "Start sharing";
         toggle.BackColor = running && fresh && !stopping ? Color.FromArgb(16,95,67) : Crimson;
         toggle.AccessibleDescription = running && lastReceipt.HasValue ?
             (fresh ? "Live. " : "Awaiting receipt. ") + "Last server acknowledgment " + lastReceipt.Value.ToLocalTime().ToString("T") : toggle.Text;
@@ -463,51 +449,9 @@ internal sealed class PilotApp : WyvernWindow
         switch(status) {
             case GameFeedStatus.State.Live: SetBadge(feed,"✓","gRPC connected",BadgeTone.Good); break;
             case GameFeedStatus.State.Waiting: SetBadge(feed,"⋯","gRPC waiting for readings",BadgeTone.Waiting); break;
-            case GameFeedStatus.State.Disabled: SetBadge(feed,"!","gRPC disabled for this session",BadgeTone.Error); break;
             case GameFeedStatus.State.Error: SetBadge(feed,"!","gRPC preview unavailable",BadgeTone.Error); break;
             case GameFeedStatus.State.Offline: SetBadge(feed,"○","gRPC offline · Game closed",BadgeTone.Neutral); break;
             default: SetBadge(feed,"⋯","Checking gRPC",BadgeTone.Waiting); break;
-        }
-    }
-
-    void UpdateSavedFlag() {
-        switch(GameFeedStatus.ReadSavedSetting()) {
-            case GameFeedStatus.SavedSetting.Account: SetBadge(savedFlag,"✓","Enabled for your Windows account",BadgeTone.Good); break;
-            case GameFeedStatus.SavedSetting.Computer: SetBadge(savedFlag,"✓","Enabled for this computer",BadgeTone.Good); break;
-            case GameFeedStatus.SavedSetting.Unknown: SetBadge(savedFlag,"!","Windows setting unavailable",BadgeTone.Error); break;
-            default: SetBadge(savedFlag,"○","Automatic startup off",BadgeTone.Neutral); break;
-        }
-    }
-
-    const string RestartInstructions = "Fully quit RSI Launcher from the system tray, then reopen it normally and enter the game. If the feed still stays offline, sign out of Windows and back in.";
-
-    void UpdateGameFeedSetup() {
-        feedSetup.Visible=showFeedSetup && !hasFeed;
-        if (!feedSetup.Visible) return;
-        try {
-            bool enabled=GameFeedStatus.HasSavedEnablement();
-            enableFeed.Visible=!enabled;
-            feedSetupMessage.Text=enabled ? "Legacy feed enabled. " + RestartInstructions :
-                "Star Citizen 4.10 uses the Windows startup setting.";
-        } catch (System.Security.SecurityException) {
-            enableFeed.Visible=true;
-            feedSetupMessage.Text="Windows blocked reading the saved flag.";
-        } catch (UnauthorizedAccessException) {
-            enableFeed.Visible=true;
-            feedSetupMessage.Text="Windows blocked reading the saved flag.";
-        }
-    }
-
-    void SaveGameFeedSetting() {
-        try {
-            GameFeedStatus.EnableForCurrentUser();
-            if (!GameFeedStatus.HasSavedEnablement()) throw new IOException("Windows did not retain the setting.");
-            UpdateSavedFlag();
-            UpdateGameFeedSetup();
-            feedSetupMessage.Text="Saved for your Windows account. " + RestartInstructions;
-        } catch (Exception ex) {
-            if (!(ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException)) throw;
-            feedSetupMessage.Text="Could not save the flag. In Windows Environment Variables, add GRPC_CLIENT_SERVER_ENABLED with the value true under User variables.";
         }
     }
 
@@ -714,7 +658,8 @@ internal sealed class PilotApp : WyvernWindow
     async void RefreshGamePassphrase() {
         gamePassphraseRevision++;
         gameAuthRejected=false;
-        hasFeed=false;
+        showFeedSetup=false;
+        ClearReading();
         UpdatePassphraseStatus();
         Buttons();
         await Preview();
@@ -750,7 +695,12 @@ internal sealed class PilotApp : WyvernWindow
         int revision = gamePassphraseRevision;
         Buttons();
         try {
-            UpdateSavedFlag();
+            if (gamePassphrase.Length==0) {
+                ClearReading();
+                SetBadge(feed,"!","Game passphrase required - Account",BadgeTone.Waiting);
+                feedSetup.Visible=true;
+                return;
+            }
             string sample = null;
             string bundled = Path.Combine(root, @"runtime\node.exe");
 #if !WYVERN_RELEASE
@@ -768,7 +718,7 @@ internal sealed class PilotApp : WyvernWindow
             var status = hasFeed ? GameFeedStatus.State.Live : await Task.Run((Func<GameFeedStatus.State>)GameFeedStatus.Read);
             if (closing || revision != gamePassphraseRevision) return;
             if (gameAuthRejected) SetBadge(feed,"!","Game passphrase required · Account",BadgeTone.Error);
-            else UpdateFeedBadge(gamePassphrase.Length>0 && status==GameFeedStatus.State.Disabled ? GameFeedStatus.State.Waiting : status);
+            else UpdateFeedBadge(status);
             readings.Visible=hasFeed;
             feedSetup.Visible=showFeedSetup && !hasFeed;
             RenderFrame(frame,CockpitDisplay.Get(frame,"shield_faces_pct") as System.Collections.IList);

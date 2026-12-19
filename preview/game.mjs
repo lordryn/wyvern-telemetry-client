@@ -12,7 +12,7 @@ const client = new grpc.Client('127.0.0.1:2942',grpc.credentials.createInsecure(
 let passphrase = '';
 const stdinPassphrase = process.argv[2] === '--passphrase-stdin';
 if (stdinPassphrase) process.argv.splice(2,1);
-const requests = stdinPassphrase || process.argv[2] === '--stream-cockpit'
+const requests = stdinPassphrase
   ? createInterface({input:process.stdin}) : null;
 const lines = requests?.[Symbol.asyncIterator]();
 
@@ -20,9 +20,9 @@ function isAuthError(error) {
   return error?.code === grpc.status.UNAUTHENTICATED || error?.code === grpc.status.PERMISSION_DENIED;
 }
 
-function subscribe(deadline, decode = bytes => previewFrame(bytes,false,Boolean(passphrase))) {
+function subscribe(deadline, decode = bytes => previewFrame(bytes)) {
   const metadata = new grpc.Metadata();
-  if (passphrase) metadata.set('authorization','Bearer '+passphrase);
+  metadata.set('authorization','Bearer '+passphrase);
   return client.makeServerStreamRequest(
     '/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream',
     () => Buffer.alloc(0), decode, {}, metadata, {deadline}
@@ -85,7 +85,7 @@ async function watchDamage(seconds) {
 async function checkLocation(seconds) {
   const counts = {frames:0, no_actor_state:0, no_location:0, empty_hierarchy:0, unrecognized:0, resolved:0};
   const observations = new Map();
-  const stream = subscribe(Date.now()+seconds*1000, bytes => previewFrame(bytes,true,Boolean(passphrase)));
+  const stream = subscribe(Date.now()+seconds*1000, bytes => previewFrame(bytes,true));
   let ended = 'sample_complete';
   try {
     for await (const frame of stream) {
@@ -190,13 +190,11 @@ function instrumentLine(frame) {
 }
 
 try {
-  if (stdinPassphrase) {
-    passphrase=(await lines.next()).value ?? '';
-    if (passphrase && (!/^[ -~]{1,128}$/.test(passphrase) || passphrase !== passphrase.trim())) {
-      throw new Error('Invalid game telemetry passphrase format.');
-    }
-  }
-  if (process.argv.length === 2) {
+  if (stdinPassphrase) passphrase=(await lines.next()).value ?? '';
+  if (!/^[ -~]{1,128}$/.test(passphrase) || passphrase !== passphrase.trim()) {
+    console.error('Star Citizen 5.0 requires a valid game passphrase via --passphrase-stdin.');
+    process.exitCode=24;
+  } else if (process.argv.length === 2) {
     console.log(JSON.stringify(await readFrame(),null,2));
   } else if ([3,4].includes(process.argv.length) && process.argv[2] === '--check-location') {
     const seconds = Number(process.argv[3] ?? 15);
@@ -234,7 +232,7 @@ try {
       await new Promise(resolve => setTimeout(resolve,1000));
     }
   } else {
-    console.error('Usage: node preview/game.mjs [--check-location [seconds] | --watch | --watch-damage [seconds] | --snapshot | --cockpit]');
+    console.error('Usage: node preview/game.mjs --passphrase-stdin [--check-location [seconds] | --watch | --watch-damage [seconds] | --snapshot | --cockpit]');
     process.exitCode = 2;
   }
 } finally {

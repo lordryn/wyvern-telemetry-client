@@ -68,7 +68,7 @@ function gaugePercent(gauge) {
   return current !== null && maximum > 0 && current >= 0 && current <= maximum ? 100 * (current / maximum) : null;
 }
 
-export function previewFrame(bytes, includeLocationDetails = false, authenticated = false) {
+export function previewFrame(bytes, includeLocationDetails = false) {
   const frame = schema.decode(bytes);
   const gauge = frame.actor?.vitals?.health;
   const maximum = numberField(gauge, 'maximum');
@@ -77,9 +77,8 @@ export function previewFrame(bytes, includeLocationDetails = false, authenticate
   const instruments = vehicle?.flight?.instruments;
   const coupled = vehicle?.flight?.settings?.coupled;
   const flight = vehicle?.flight?.state;
-  // The legacy feed may omit unsupported scalars. Apply proto3 defaults only to 5.0 records.
-  const hasV5Vehicle = authenticated || Boolean(vehicle?.master || vehicle?.quantum || Object.hasOwn(vehicle ?? {},'health'));
-  const vehicleScalar = (record,key) => hasV5Vehicle && record && !Object.hasOwn(record,key) ? 0 : numberField(record,key);
+  // 5.0 proto3 defaults apply only inside a present record.
+  const vehicleScalar = (record,key) => record && !Object.hasOwn(record,key) ? 0 : numberField(record,key);
   const reserve = vehicleScalar(instruments?.boost, 'reserves');
   const hydrogen = vehicleScalar(instruments, 'hydrogenFuel');
   const radarAltitude = vehicleScalar(instruments, 'radarAltitude');
@@ -150,7 +149,7 @@ export function previewFrame(bytes, includeLocationDetails = false, authenticate
     movement_state: movementStates[numberField(frame.actor?.state, 'locomotion')] ?? null,
     hydrogen_fuel_raw: hydrogen,
     hydrogen_fuel_pct: fractionToPercent(hydrogen),
-    boost_engaged: booleanField(instruments?.boost, 'engaged') ?? (hasV5Vehicle && instruments?.boost ? false : null),
+    boost_engaged: booleanField(instruments?.boost, 'engaged') ?? (instruments?.boost ? false : null),
     boost_reserve_raw: reserve,
     boost_reserve_pct: fractionToPercent(reserve),
     g_load_raw: vehicleScalar(instruments?.gMeter, 'current'),
@@ -166,8 +165,8 @@ export function previewFrame(bytes, includeLocationDetails = false, authenticate
     shield_generators_powered: booleanField(vehicle?.power, 'generators'),
     shield_emitters_powered: booleanField(vehicle?.power, 'emitters'),
     shield_level_record_present: Boolean(vehicle?.shields),
-    // PTU sends a non-optional scalar. In a reported shields message, an omitted level is zero.
+    // In 5.0 the shield level defaults to zero only within a reported shields message.
     shield_level_raw: vehicle?.shields ? (Object.hasOwn(vehicle.shields,'level') ? numberField(vehicle.shields,'level') : 0) : null,
-    landed_flag: booleanField(flight, 'landed') ?? (hasV5Vehicle && flight ? false : null)
+    landed_flag: booleanField(flight, 'landed') ?? (flight ? false : null)
   };
 }

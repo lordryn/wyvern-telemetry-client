@@ -14,6 +14,10 @@ internal sealed class TelemetrySetup : Form {
     readonly Label message = new Label { AutoSize = true, MaximumSize = new Size(395,0) };
     readonly Button next = new Button { Text = "Install update", AutoSize = true };
     readonly Button cancel = new Button { Text = "Cancel", AutoSize = true };
+    readonly Button remove = new Button { Text = "Uninstall", AutoSize = true };
+    readonly CheckBox openAfter = new CheckBox { Text = "Open after setup", AutoSize = true };
+    static readonly string releasesPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Wyvern\Telemetry\Releases");
+    static readonly string programsPath=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     bool installing;
     string installed;
 
@@ -32,12 +36,20 @@ internal sealed class TelemetrySetup : Form {
         var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(22) };
         layout.Controls.Add(new Label { Text = "Wyvern Telemetry", AutoSize = true, Font = new Font(Font,FontStyle.Bold) });
         bool updating = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Wyvern Telemetry.lnk"));
-        next.Text = updating ? "Update and open" : "Install and open";
-        message.Text = updating ? "Update Wyvern Telemetry for this Windows account. Your saved token stays connected." :
-            "Install Wyvern Telemetry for this Windows account. After it opens, connect your Wyvern account to get started.";
+        message.Text = updating ? "Update Wyvern Telemetry for this Windows account. Compatible saved tokens are retained." :
+            "Install Wyvern Telemetry for this Windows account. Setup adds a Start menu shortcut. Sharing stays off until you confirm.";
         layout.Controls.Add(message);
+        using(var input=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("PrivacyPolicy"))) {
+            layout.Controls.Add(new TextBox { Text=input.ReadToEnd().Replace("\r\n","\n").Replace("\n",Environment.NewLine),
+                Multiline=true, ReadOnly=true, ScrollBars=ScrollBars.Vertical, Width=410, Height=185,
+                BackColor=Color.FromArgb(32,39,50), ForeColor=Color.WhiteSmoke, AccessibleName="Privacy policy" });
+        }
+        layout.Controls.Add(openAfter);
+        next.Text=updating ? "Update" : "Install";
+        remove.Visible=updating || Directory.Exists(releasesPath);
+        remove.Click+=async delegate { await Uninstall(); };
         var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0,14,0,0) };
-        foreach (var b in new[]{next,cancel}) { b.FlatStyle=FlatStyle.Flat; b.BackColor=Color.FromArgb(48,58,73); buttons.Controls.Add(b); }
+        foreach (var b in new[]{next,remove,cancel}) { b.FlatStyle=FlatStyle.Flat; b.BackColor=Color.FromArgb(48,58,73); buttons.Controls.Add(b); }
         next.BackColor = Color.FromArgb(160,29,40);
         layout.Controls.Add(buttons); Controls.Add(layout);
         next.Click += async delegate { await Advance(); };
@@ -47,7 +59,7 @@ internal sealed class TelemetrySetup : Form {
 
     async Task Advance() {
         if (installed != null) { OpenInstalled(); return; }
-        installing=true; next.Enabled=false; cancel.Enabled=false;
+        installing=true; next.Enabled=cancel.Enabled=remove.Enabled=openAfter.Enabled=false;
         message.Text="Installing the client and updating the Start menu shortcut...";
         try {
             string releases=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Wyvern\Telemetry\Releases");
@@ -56,8 +68,76 @@ internal sealed class TelemetrySetup : Form {
             message.Text="Installation complete. Launch the updated client here or from Start.";
             next.Text="Launch"; cancel.Text="Finish";
         } catch(Exception ex){message.Text="Installation could not finish. "+ex.Message; next.Text="Retry";}
-        finally{installing=false;next.Enabled=true;cancel.Enabled=true;}
-        if (installed != null) OpenInstalled();
+        finally{installing=false;next.Enabled=cancel.Enabled=remove.Enabled=openAfter.Enabled=true;}
+        if (installed != null) {
+            remove.Visible=true;
+            openAfter.Visible=false;
+            if (openAfter.Checked) OpenInstalled();
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("advapi32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    static extern bool CredDeleteW(string target,uint type,uint flags);
+
+    async Task Uninstall() {
+        if(MessageBox.Show(this,"Remove all installed Wyvern Telemetry versions and the Start menu shortcut?","Uninstall",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        var clear=MessageBox.Show(this,"Also remove your saved account token and game passphrase from this PC? This affects portable copies too.","Saved credentials",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+        if(clear==DialogResult.Cancel) return;
+        installing=true; next.Enabled=remove.Enabled=cancel.Enabled=false;
+        try {
+            using(var guard=new Mutex(false,@"Local\WyvernTelemetryPilotUI")){
+                bool acquired;
+                try{acquired=guard.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+                if(!acquired) throw new IOException("Close Wyvern Telemetry first.");
+                try {
+                    await Task.Run(()=>RemoveFiles(releasesPath,programsPath));
+                    if(clear==DialogResult.Yes){
+                        if(!CredDeleteW("Wyvern.Telemetry.ClientToken",1,0) && System.Runtime.InteropServices.Marshal.GetLastWin32Error()!=1168)
+                            throw new IOException("Could not remove the saved token.");
+                        using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Wyvern\Telemetry",true))
+                            if(key!=null) key.DeleteValue("GameTelemetryPassphrase",false);
+                    }
+                    message.Text="Wyvern Telemetry was removed.";
+                    next.Visible=remove.Visible=openAfter.Visible=false;
+                    cancel.Text="Finish";
+                } finally {guard.ReleaseMutex();}
+            }
+        } catch(Exception ex){message.Text="Removal incomplete. "+ex.Message; installed=null;next.Text="Install";}
+        finally {installing=false;next.Enabled=remove.Enabled=cancel.Enabled=true;}
+    }
+
+    static void RejectLink(string path) {
+        if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new IOException("Unexpected linked path in installation.");
+    }
+
+    static void CheckTree(string dir) {
+        RejectLink(dir);
+        foreach(var entry in Directory.EnumerateFileSystemEntries(dir)){
+            RejectLink(entry);
+            if(Directory.Exists(entry)) CheckTree(entry);
+        }
+    }
+
+    internal static void RemoveFiles(string releases,string programs) {
+        if(Directory.Exists(releases)){
+            RejectLink(Directory.GetParent(releases).Parent.FullName);
+            RejectLink(Directory.GetParent(releases).FullName);
+            RejectLink(releases);
+            foreach(var dir in Directory.GetDirectories(releases)){
+                if(!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(dir),@"\A[A-F0-9]{64}(-repair-[a-f0-9]{32})?\z")) continue;
+                CheckTree(dir);
+                if(File.Exists(Path.Combine(dir,"Wyvern Telemetry.exe")) && File.Exists(Path.Combine(dir,@"windows\Client-Token.ps1")))
+                    Directory.Delete(dir,true);
+            }
+        }
+        var link=Path.Combine(programs,"Wyvern Telemetry.lnk");
+        if(File.Exists(link)){
+            RejectLink(link);
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
+            string target=shell.CreateShortcut(link).TargetPath;
+            if(!String.IsNullOrEmpty(target) && Path.GetFullPath(target).StartsWith(Path.GetFullPath(releases)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+                File.Delete(link);
+        }
     }
 
     void OpenInstalled() {

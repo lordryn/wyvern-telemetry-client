@@ -2,6 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Certificate')]
 param(
     [Parameter(ParameterSetName='Development',Mandatory)][switch]$DevelopmentBuild,
+    [Parameter(ParameterSetName='Preview',Mandatory)][switch]$UnsignedPreview,
     [Parameter(ParameterSetName='Certificate')][string]$CertificateThumbprint,
     [Parameter(ParameterSetName='Artifact',Mandatory)][string]$ArtifactMetadata,
     [Parameter(ParameterSetName='Artifact',Mandatory)][string]$SignToolPath,
@@ -27,7 +28,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Artifact') {
         $profile.Endpoint -notmatch '^https://[a-z0-9-]+\.codesigning\.azure\.net/?$') {
         throw 'Check the Artifact Signing metadata file and regional endpoint.'
     }
-} elseif (!$DevelopmentBuild) {
+} elseif (!$DevelopmentBuild -and !$UnsignedPreview) {
     if ($CertificateThumbprint -notmatch '^[0-9a-fA-F]{40}$') { throw 'Release builds require a trusted code-signing certificate thumbprint.' }
     $certificate = Get-Item -LiteralPath ("Cert:\CurrentUser\My\" + $CertificateThumbprint)
     if (!$certificate.HasPrivateKey -or $certificate.NotAfter -le (Get-Date)) {
@@ -35,7 +36,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Artifact') {
     }
 }
 function Protect-ReleaseFile([string]$Path) {
-    if ($DevelopmentBuild) { return }
+    if ($DevelopmentBuild -or $UnsignedPreview) { return }
     if ($ArtifactMetadata) {
         & $SignToolPath sign /fd SHA256 /tr 'http://timestamp.acs.microsoft.com' /td SHA256 /dlib $SigningLibrary /dmdf $ArtifactMetadata $Path
         if ($LASTEXITCODE) { throw 'Artifact Signing failed.' }
@@ -57,7 +58,7 @@ $repo = Split-Path $PSScriptRoot
 $runtime = (Resolve-Path -LiteralPath $NodePath).Path
 $signature = Get-AuthenticodeSignature -LiteralPath $runtime
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'OpenJS Foundation') { throw 'Expected a publisher-verified Node.js runtime.' }
-if ((Get-Item -LiteralPath $runtime).VersionInfo.ProductVersion -ne '24.23.0') { throw 'This package requires Node.js 24.23.0 x64.' }
+if ((Get-Item -LiteralPath $runtime).VersionInfo.ProductVersion -ne '24.24.0') { throw 'This package requires Node.js 24.24.0 x64.' }
 if ((& $runtime -p 'process.arch') -ne 'x64') { throw 'Build with the x64 Node.js runtime.' }
 $version = & $runtime -p 'process.version'
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('wyvern-portable-' + [guid]::NewGuid())
@@ -72,6 +73,7 @@ try {
     Copy-Item "$PSScriptRoot/Client-Token.ps1","$PSScriptRoot/ShipLoss.ps1" "$stage/windows/"
     foreach ($name in 'game.mjs','frame.mjs','snapshot.mjs','location-log.mjs') { Copy-Item "$repo/preview/$name" "$stage/preview/" }
     foreach ($name in 'cockpit.cjs','snapshot.mjs','client-token.cjs') { Copy-Item "$repo/protocol/$name" "$stage/protocol/" }
+    Copy-Item "$repo/LICENSE","$repo/PRIVACY.md","$repo/CODE_SIGNING.md","$repo/SECURITY.md" "$stage/windows/"
     Copy-Item "$repo/package.json","$repo/package-lock.json" $stage
     npm.cmd ci --prefix $stage --omit=dev --ignore-scripts --no-audit --no-fund
     if ($LASTEXITCODE) { throw 'Could not install locked dependencies.' }
@@ -96,7 +98,7 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     $wizard = Join-Path $stage 'Wyvern-Telemetry-Setup.exe'
-    & $compiler /nologo /target:winexe /optimize+ "/out:$wizard" "/resource:$zip,WyvernPackage" "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "$(Join-Path $PSScriptRoot 'TelemetrySetup.cs')" (Join-Path $PSScriptRoot 'ReleaseVersion.cs')
+    & $compiler /nologo /target:winexe /optimize+ "/out:$wizard" "/resource:$zip,WyvernPackage" "/resource:$repo/PRIVACY.md,PrivacyPolicy" "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "$(Join-Path $PSScriptRoot 'TelemetrySetup.cs')" (Join-Path $PSScriptRoot 'ReleaseVersion.cs')
     if ($LASTEXITCODE) { throw 'Could not build the Windows setup wizard.' }
     Protect-ReleaseFile $wizard
     if ($DevelopmentBuild) {
@@ -104,8 +106,12 @@ try {
         [IO.Directory]::CreateDirectory($output) | Out-Null
     }
     else {
-        $output = Join-Path $output 'release'
+        $output = Join-Path $output $(if ($UnsignedPreview) { 'unsigned-preview' } else { 'release' })
         [IO.Directory]::CreateDirectory($output) | Out-Null
+    }
+    foreach ($exe in @($wizard, (Join-Path $stage 'Wyvern Telemetry.exe'))) {
+        $metadata=(Get-Item -LiteralPath $exe).VersionInfo
+        if ($metadata.ProductName -cne 'Wyvern Telemetry' -or $metadata.ProductVersion -cne ((Get-Content "$repo/package.json" -Raw | ConvertFrom-Json).version+'.0')) {throw 'Product metadata mismatch.'}
     }
     Move-Item -LiteralPath $wizard -Destination "$output/Wyvern-Telemetry-Setup.exe" -Force
     Move-Item -LiteralPath $zip -Destination "$output/Wyvern-Telemetry-Windows-x64.zip" -Force

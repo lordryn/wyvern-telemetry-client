@@ -4,6 +4,16 @@ A Windows desktop client for sharing Star Citizen telemetry on the Wyvern dashbo
 
 This repository contains the client, protocol definitions, synthetic fixtures and tests. Access to the hosted dashboard requires an eligible Wyvern account.
 
+## Install or update
+
+Download the **unsigned** Windows x64 setup from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). Check its SHA-256 against the release checksums. Windows may warn that the publisher is unknown. Keep Windows protections enabled. Close any running client, open setup and choose Install or Update. You need a signed connection token beginning with `wvn3.` or `wvn2.` to connect. Older unrouted tokens only work in specially configured development builds.
+
+## Uninstall
+
+Close the client, reopen setup and choose **Uninstall**. This removes installed releases and the Start menu shortcut. Choose whether to remove the saved account token and game passphrase. To invalidate the account token, revoke it on My Telemetry. For portable copies, delete the extracted folder separately.
+
+[Privacy policy](PRIVACY.md) · [Code signing policy](CODE_SIGNING.md) · [MIT license](LICENSE)
+
 ## Build from source
 
 Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 and Node.js 24 x64. In Windows PowerShell, from the repository root, run
@@ -17,7 +27,9 @@ npm.cmd test
 
 Keep the development executable in its build folder. The tests use fixtures and need no game session or Wyvern credentials. To see a synthetic payload without uploading anything, run `.\windows\Client-Token.ps1 -Action Preview`.
 
-## Connect the game
+## Connect Star Citizen 5.0
+
+The client requires the game's telemetry passphrase. No launcher changes or Windows startup flags are needed.
 
 1. In Star Citizen's game options, enable **Game Telemetry** and set **Local Services Access** to **Local Only**. Game Telemetry Actions are unnecessary.
 2. Copy the game telemetry passphrase into **Account** in the client. Select **Use passphrase**. Remembering the passphrase on this PC is optional.
