@@ -26,6 +26,11 @@ try {
     $dest=Split-Path $app
     $shortcut=Join-Path $programs 'Wyvern Telemetry.lnk'
     if (!(Test-Path -LiteralPath $shortcut) -or $install.Invoke($null,$paths) -ne $app) {throw 'Reinstall failed'}
+    $shell=New-Object -ComObject Shell.Application
+    $item=$shell.NameSpace([string]$programs).ParseName('Wyvern Telemetry.lnk')
+    if ($item.ExtendedProperty('System.AppUserModel.ID') -cne 'Wyvern.Telemetry.Client') {throw 'Taskbar identity missing from shortcut'}
+    $link=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    if ($link.TargetPath -ne $app -or $link.IconLocation -replace ',\s*0$','' -ne $app) {throw 'Incorrect taskbar icon path'}
     $client=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($app))
     $manifest=$client.GetManifestResourceStream('WyvernReleaseManifest')
     $client.GetType('ReleaseIntegrity').GetMethod('Verify',[Reflection.BindingFlags]'Static,NonPublic').Invoke($null,@($dest.PSObject.BaseObject,$manifest.PSObject.BaseObject))

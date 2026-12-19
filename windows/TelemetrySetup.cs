@@ -209,6 +209,7 @@ internal sealed class TelemetrySetup : Form {
                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
                 dynamic shortcut=shell.CreateShortcut(temp);
                 shortcut.TargetPath=exe; shortcut.WorkingDirectory=dest; shortcut.IconLocation=exe+",0"; shortcut.Save();
+                TaskbarIdentity.RegisterShortcut(temp);
                 if(File.Exists(link))File.Replace(temp,link,null);else File.Move(temp,link);
             }finally{if(File.Exists(temp))File.Delete(temp);}
             return exe;

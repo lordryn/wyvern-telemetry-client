@@ -13,7 +13,7 @@ if ($ReleaseManifest) {
     $manifest = (Resolve-Path -LiteralPath $ReleaseManifest).Path
     $releaseArguments = @('/define:WYVERN_RELEASE',"/resource:$manifest,WyvernReleaseManifest")
 }
-& $compiler @releaseArguments /nologo /target:winexe "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /optimize+ "/out:$app" "/resource:$(Join-Path $PSScriptRoot 'wyvern-mark.png'),WyvernMark" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll (Join-Path $PSScriptRoot 'PilotApp.cs') (Join-Path $PSScriptRoot 'CockpitDisplay.cs') (Join-Path $PSScriptRoot 'GameFeedStatus.cs') (Join-Path $PSScriptRoot 'ReleaseVersion.cs') (Join-Path $PSScriptRoot 'ReleaseIntegrity.cs')
+& $compiler @releaseArguments /nologo /target:winexe "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /optimize+ "/out:$app" "/resource:$(Join-Path $PSScriptRoot 'wyvern-mark.png'),WyvernMark" "/resource:$(Join-Path $PSScriptRoot 'wyvern.ico'),WyvernCrest" (Join-Path $PSScriptRoot 'TaskbarIdentity.cs') /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll (Join-Path $PSScriptRoot 'PilotApp.cs') (Join-Path $PSScriptRoot 'CockpitDisplay.cs') (Join-Path $PSScriptRoot 'GameFeedStatus.cs') (Join-Path $PSScriptRoot 'ReleaseVersion.cs') (Join-Path $PSScriptRoot 'ReleaseIntegrity.cs')
 if ($LASTEXITCODE) { throw 'Windows client compilation failed.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PilotApp.config') -Destination "$app.config" -Force
 Write-Output $app

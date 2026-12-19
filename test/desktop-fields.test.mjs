@@ -12,6 +12,34 @@ test('Windows fields follow accepted deltas, clearing nulls and keeping zero and
 $ErrorActionPreference='Stop'
 & .\windows\Build-Pilot.ps1 -OutputDirectory $env:WYVERN_TEST_OUTPUT | Out-Null
 $assembly=[Reflection.Assembly]::LoadFrom((Join-Path $env:WYVERN_TEST_OUTPUT 'Wyvern Telemetry.exe'))
+$assembly.GetType('TaskbarIdentity').GetMethod('RegisterProcess',[Reflection.BindingFlags]'NonPublic,Static').Invoke($null,$null)
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TaskbarCheck {
+    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("shell32.dll")] public static extern int GetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] out string id);
+}
+'@
+$id=''
+if ([TaskbarCheck]::GetCurrentProcessExplicitAppUserModelID([ref]$id) -ne 0 -or $id -cne 'Wyvern.Telemetry.Client') {throw 'Unexpected app identity'}
+$window=[Activator]::CreateInstance($assembly.GetType('WyvernWindow'),$true)
+try {
+  foreach ($size in 0,1) {
+    $icon=[TaskbarCheck]::SendMessage($window.Handle,0x7f,[IntPtr]$size,[IntPtr]::Zero)
+    if ($icon -eq [IntPtr]::Zero) { throw 'Missing small or large window icon' }
+    $bitmap=[Drawing.Icon]::FromHandle($icon).ToBitmap()
+    try {
+      $red=0
+      for($x=0;$x -lt $bitmap.Width;$x++){for($y=0;$y -lt $bitmap.Height;$y++){
+        $pixel=$bitmap.GetPixel($x,$y)
+        if ($pixel.A -gt 100 -and $pixel.R -gt ($pixel.G+60)) { $red++ }
+      }}
+      if ($red -lt 0.1*$bitmap.Width*$bitmap.Height) {throw 'Expected Wyvern crest'}
+    } finally { $bitmap.Dispose() }
+  }
+} finally { $window.Dispose() }
 $method=$assembly.GetType('PilotApp').GetMethod('PersonalPage',[Reflection.BindingFlags]'Static,NonPublic')
 if ($method.Invoke($null,@('Website https://account.example.test')).AbsoluteUri -cne 'https://account.example.test/personal') {throw 'Wrong personal link'}
 if ($method.Invoke($null,@('Website https://account.example.test/?token=fixture'))) {throw 'Unexpected URL parameters'}

@@ -14,13 +14,28 @@ Close the client, reopen setup and choose **Uninstall**. This removes installed 
 
 [Privacy policy](PRIVACY.md) · [Code signing policy](CODE_SIGNING.md) · [MIT license](LICENSE)
 
-## Windows code signing
+## Build and install locally
 
-**The current Windows preview is unsigned.** We plan to use SignPath for future Windows releases, subject to approval. The following credit will apply only to releases signed through the program.
+On Windows x64 with .NET Framework 4.8 and Windows PowerShell 5.1, [download the source ZIP](https://github.com/eggmastadev/wyvern-telemetry-client/archive/refs/tags/v0.2.1.zip) and extract the whole folder, or clone the repository. Double-click **Build and Install.cmd**. The wizard opens after all checks pass. Close any running client before choosing Install or Update.
 
-> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+The builder needs internet access. It downloads a pinned Node.js archive from nodejs.org, checks its SHA-256 and publisher, refreshes this checkout's node_modules from the lockfile and runs the client and installer tests. It leaves your system Node.js installation unchanged. Windows security policy can block downloaded scripts or unsigned apps. Keep protections enabled. If a downloaded script is blocked, use a trusted Git checkout where your policy permits it.
 
-## Build from source
+For a build without opening setup, run `& ".\Build and Install.cmd" -BuildOnly` in PowerShell. Outputs are under `windows\bin\unsigned-preview`.
+
+## Verify official downloads
+
+Starting with v0.2.1, the release workflow generates GitHub build attestations for the setup executable and portable ZIP. They identify the build workflow and source revision. Windows may still warn that the publisher is unknown. Local builds have their own hashes and do not receive GitHub attestations.
+
+Use [GitHub CLI](https://cli.github.com/) from the download folder. Substitute your release tag if different.
+
+```powershell
+gh attestation verify .\Wyvern-Telemetry-Setup.exe --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.1
+gh attestation verify .\Wyvern-Telemetry-Windows-x64.zip --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.1
+```
+
+If verification fails, check the file and release tag before running it. Version 0.2.0 predates attestations.
+
+## Manual development build
 
 Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 and Node.js 24 x64. In Windows PowerShell, from the repository root, run
 

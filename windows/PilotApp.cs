@@ -14,7 +14,12 @@ using System.Windows.Forms;
 
 internal class WyvernWindow : Form
 {
-    static readonly Icon CrestIcon = Icon.ExtractAssociatedIcon(typeof(WyvernWindow).Assembly.Location);
+    static readonly Icon CrestIcon = LoadCrest();
+
+    static Icon LoadCrest() {
+        using (var stream=typeof(WyvernWindow).Assembly.GetManifestResourceStream("WyvernCrest"))
+            return new Icon(stream,SystemInformation.IconSize);
+    }
 
     internal WyvernWindow() { Icon = CrestIcon; AutoScaleDimensions = new SizeF(96,96); AutoScaleMode = AutoScaleMode.Dpi; }
 
@@ -223,6 +228,8 @@ internal sealed class PilotApp : WyvernWindow
 
     PilotApp() {
         Text = "Wyvern Telemetry";
+        ShowIcon = true;
+        ShowInTaskbar = true;
         Font = new Font("Bahnschrift", 11);
         ClientSize = new Size(680, 550);
         MinimumSize = new Size(400,450);
@@ -837,6 +844,7 @@ internal sealed class PilotApp : WyvernWindow
 
     [STAThread]
     static void Main() {
+        TaskbarIdentity.RegisterProcess();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 #if WYVERN_RELEASE

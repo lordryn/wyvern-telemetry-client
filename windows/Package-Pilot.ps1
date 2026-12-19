@@ -98,7 +98,7 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     $wizard = Join-Path $stage 'Wyvern-Telemetry-Setup.exe'
-    & $compiler /nologo /target:winexe /optimize+ "/out:$wizard" "/resource:$zip,WyvernPackage" "/resource:$repo/PRIVACY.md,PrivacyPolicy" "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "$(Join-Path $PSScriptRoot 'TelemetrySetup.cs')" (Join-Path $PSScriptRoot 'ReleaseVersion.cs')
+    & $compiler /nologo /target:winexe /optimize+ "/out:$wizard" "/resource:$zip,WyvernPackage" "/resource:$repo/PRIVACY.md,PrivacyPolicy" "/win32icon:$(Join-Path $PSScriptRoot 'wyvern.ico')" "/win32manifest:$(Join-Path $PSScriptRoot 'PilotApp.manifest')" /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "$(Join-Path $PSScriptRoot 'TelemetrySetup.cs')" (Join-Path $PSScriptRoot 'ReleaseVersion.cs') (Join-Path $PSScriptRoot 'TaskbarIdentity.cs')
     if ($LASTEXITCODE) { throw 'Could not build the Windows setup wizard.' }
     Protect-ReleaseFile $wizard
     if ($DevelopmentBuild) {
