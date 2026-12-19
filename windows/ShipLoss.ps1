@@ -18,7 +18,7 @@ function Get-ShipLossLogPath {
 function New-ShipLossCursor([string]$Path) {
     $file = if ($Path) { Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue }
     return @{ Path=$Path; Offset=[long]$file.Length; Created=$file.CreationTimeUtc; Records=@();
-        KillEnabled=$false; KillCredits=0; VehicleCredits=0; KillSeen=@{}; KillLocalId=''; KillLocalHandle='';
+        KillEnabled=$false; KillCredits=0; VehicleCredits=0; TargetClass=$null; KillSeen=@{}; KillLocalId=''; KillLocalHandle='';
         LocalDeathAt=$null; LocalDeathPending=$false; LocalDownAt=$null; ActorInitializedAt=$null }
 }
 
@@ -55,8 +55,8 @@ function Read-KillCreditsFromLines($cursor, [string[]]$lines, [datetime]$now) {
     foreach($line in $lines) {
         Update-KillIdentity $cursor $line
         # Vehicle destruction is separate from an actor death. Never infer a player kill.
-        if ($line -cmatch "^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z)> \[Notice\] <Vehicle Destroyed> Vehicle '[^'\r\n]{1,240}' \[([1-9]\d*)\] class '[^'\r\n]{1,128}' \(owner player \[([1-9]\d{7,19})\], driver \[(\d+)\]\) destroyed: reason \[(?:Combat|SelfDestruct)\] level \[[01]\] -> \[2\] flags \[\d+\] killer '[^'\r\n]{1,160}' \[(\d+)\] authority \[\d+\]") {
-            $stamp=$Matches[1]; $shipId=$Matches[2]
+        if ($line -cmatch "^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z)> \[Notice\] <Vehicle Destroyed> Vehicle '[^'\r\n]{1,240}' \[([1-9]\d*)\] class '(?<model>[^'\r\n]{1,128})' \(owner player \[([1-9]\d{7,19})\], driver \[(\d+)\]\) destroyed: reason \[(?:Combat|SelfDestruct)\] level \[[01]\] -> \[2\] flags \[\d+\] killer '[^'\r\n]{1,160}' \[(\d+)\] authority \[\d+\]") {
+            $stamp=$Matches[1]; $shipId=$Matches[2]; $model=$Matches.model
             if (!$cursor.KillLocalId -or $Matches[5] -ne $cursor.KillLocalId -or
                 $Matches[3] -eq $cursor.KillLocalId -or $Matches[4] -eq $cursor.KillLocalId) { continue }
             $eventKey='vehicle:'+$shipId
@@ -65,6 +65,8 @@ function Read-KillCreditsFromLines($cursor, [string[]]$lines, [datetime]$now) {
             if (![datetime]::TryParseExact($stamp,'yyyy-MM-ddTHH:mm:ss.FFFFFFFZ',[cultureinfo]::InvariantCulture,[Globalization.DateTimeStyles]::AdjustToUniversal,[ref]$time)) { continue }
             if ($time -lt $now.AddSeconds(-20) -or $time -gt $now.AddSeconds(2)) { continue }
             $cursor.KillSeen[$eventKey]=$time
+            # Keep only the latest credited class for the local UI. Never use instance or owner names.
+            $cursor.TargetClass=if ($model -cmatch '\A[A-Za-z][A-Za-z0-9_]{0,79}\z' -and $model -cnotmatch '_[0-9]{8,}$') { $model } else { '' }
             $cursor.VehicleCredits++
             continue
         }

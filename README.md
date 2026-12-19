@@ -32,10 +32,10 @@ Close the client, reopen setup and choose **Uninstall**. This removes installed 
 Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and internet access. The build downloads a temporary Node.js toolchain, checks its SHA-256 and publisher, installs the locked dependencies and runs the client and setup tests.
 
 1. Install [Git for Windows](https://git-scm.com/download/win) with its default options. Open a **new** PowerShell window.
-2. Pick a tag from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). The example builds the published v0.2.2 source. For another version change the first line. Use a fresh folder each time.
+2. Pick a tag from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). The example builds the published v0.2.3 source. For another version change the first line. Use a fresh folder each time.
 
    ```powershell
-   $tag = 'v0.2.2'
+   $tag = 'v0.2.3'
    $folder = Join-Path $HOME "Wyvern-source-$tag"
    git clone --depth 1 --single-branch --branch $tag https://github.com/eggmastadev/wyvern-telemetry-client.git $folder
    if ($LASTEXITCODE -eq 0) { explorer.exe $folder }
@@ -48,7 +48,7 @@ Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and interne
 
 **If Windows blocks Build-Local.ps1** The original v0.2.1 browser ZIP can trigger this error. Follow the Git steps above. Keep the execution policy unchanged. If your organization requires signed scripts, contact its administrator.
 
-**Source ZIP behavior** The v0.2.2 launcher uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.2 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the Git tree of all files except the launcher itself against a pinned hash before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
+**Source ZIP behavior** The v0.2.3 launcher uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.3 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the Git tree of all files except the launcher itself against a pinned hash before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
 
 ## Verify official downloads
 
@@ -57,8 +57,8 @@ Starting with v0.2.1, the release workflow generates GitHub build attestations f
 Use [GitHub CLI](https://cli.github.com/) from the download folder. Substitute your release tag if different.
 
 ```powershell
-gh attestation verify .\Wyvern-Telemetry-Setup.exe --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.2
-gh attestation verify .\Wyvern-Telemetry-Windows-x64.zip --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.2
+gh attestation verify .\Wyvern-Telemetry-Setup.exe --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.3
+gh attestation verify .\Wyvern-Telemetry-Windows-x64.zip --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.3
 ```
 
 If verification fails, check the file and release tag before running it. Version 0.2.0 predates attestations.

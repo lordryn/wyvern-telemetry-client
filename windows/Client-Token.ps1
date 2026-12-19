@@ -84,7 +84,7 @@ namespace Wyvern {
 "@
 }
 . (Join-Path $PSScriptRoot 'ShipLoss.ps1')
-function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $null, [int]$killCredits = 0, [int]$vehicleCredits = 0) {
+function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $null, [int]$killCredits = 0, [int]$vehicleCredits = 0, [string]$targetClass = "") {
     $url = $script:intakeOrigin + '/api/telemetry/client/synthetic/' + $operation
     if ($operation -eq 'cockpit') { $url = $script:intakeOrigin + '/api/telemetry/client/cockpit/snapshot' }
     if ($operation -in @('stream','changes')) { $url = $script:intakeOrigin + '/api/telemetry/client/cockpit/stream' }
@@ -94,6 +94,7 @@ function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $nul
         if ($operation -in @('stream','changes')) { $request.Headers.Add('x-sharing-consent','cockpit-v2-continuous-command-owners') }
         if ($loss -and $operation -eq 'changes') { $request.Headers.Add('x-ship-loss',$loss) }
         if ($vehicleCredits -gt 0 -and $operation -eq 'changes') {
+            if ($vehicleCredits -eq 1 -and $targetClass) { $request.Headers.Add('x-target-class',$targetClass) }
             $request.Headers.Add('x-vehicle-credits',$vehicleCredits.ToString([cultureinfo]::InvariantCulture))
         }
         if ($killCredits -gt 0 -and $operation -eq 'changes') {
@@ -123,6 +124,7 @@ function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $nul
                 $body | Add-Member -NotePropertyName quantum_supported -NotePropertyValue ($result.Headers.Contains('X-Wyvern-Quantum'))
                 $body | Add-Member -NotePropertyName location_detail_supported -NotePropertyValue ($result.Headers.Contains('X-Wyvern-Location-Detail'))
                 $body | Add-Member -NotePropertyName shield_faces_supported -NotePropertyValue ($IncludeShieldFaces -and $result.Headers.Contains('X-Wyvern-Shield-Faces'))
+                $body | Add-Member -NotePropertyName target_class_supported -NotePropertyValue ($IncludeKillCredit -and $result.Headers.Contains('X-Wyvern-Target-Class'))
                 $body | Add-Member -NotePropertyName vehicle_credit_supported -NotePropertyValue ($IncludeKillCredit -and $result.Headers.Contains('X-Wyvern-Vehicle-Credit'))
                 $body | Add-Member -NotePropertyName kill_credit_supported -NotePropertyValue ($IncludeKillCredit -and $result.Headers.Contains('X-Wyvern-Kill-Credit'))
             }
@@ -257,6 +259,12 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                         foreach ($key in 'location_path','location_jurisdiction','location_armistice') { $current.PSObject.Properties.Remove($key) }
                     }
                     $logLoss = if ($null -ne $lastReading) { Read-ShipLoss $cursor }
+                    $targetClass = $null
+                    if ($DesktopParentId -and $null -ne $cursor.TargetClass) {
+                        if ($state.target_class_supported -and $cursor.VehicleCredits -eq 1) { $targetClass=$cursor.TargetClass }
+                        Write-Output ('LocalTarget ' + $cursor.TargetClass)
+                        $cursor.TargetClass=$null
+                    }
                     $logDeath = Test-LocalDeath $cursor $current
                     if ($logDeath) { $current.actor_status = 'dead' }
                     Update-LocalRespawn $cursor $current ([datetime]::UtcNow)
@@ -297,9 +305,9 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                         }
                         $payload = ConvertTo-Json $changes -Compress
                     }
-                    try { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
-                    catch [Net.Http.HttpRequestException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
-                    catch [OperationCanceledException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
+                    try { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits $targetClass }
+                    catch [Net.Http.HttpRequestException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits $targetClass }
+                    catch [OperationCanceledException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits $targetClass }
                     if ($ack.sequence -ne $sequence -or $ack.lease_generation -ne $expectedGeneration -or
                         $ack.received_at -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$') { throw 'Unexpected cockpit receipt.' }
                     # Reconstruct the accepted snapshot from the exact body. Suppressed changes
@@ -313,6 +321,7 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                         $view = [ordered]@{}
                         foreach ($field in $lastReading.PSObject.Properties) { $view[$field.Name]=$field.Value }
                         if ($loss) { $view['ship_loss']=$loss }
+                        if ($vehicleCredits -eq 1 -and $targetClass) { $view['target_class']=$targetClass }
                         if ($vehicleCredits) { $view['vehicle_credits']=$vehicleCredits }
                         if ($killCredits) { $view['kill_credits']=$killCredits }
                         $preview = ConvertTo-Json -InputObject $view -Depth 5 -Compress

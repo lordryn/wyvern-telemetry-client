@@ -1,8 +1,7 @@
-**New in v0.2.2**
+**v0.2.3 hotfix — Ship destruction alerts**
 
-- Enable Game Telemetry Debug Info to share your game shard name and ID. Matching dots group players on the same shard. Hover over a dot to see the shard. Game Telemetry Actions can stay off.
-- Player-owned ship destructions now appear separately from actor kills. The dashboard shows the alert for 15 seconds and keeps it in combat history. Only counts are sent. A destroyed ship does not confirm an occupant died.
-- The Account tab and README include updated game setup instructions.
+- **Target Neutralized** now shows the destroyed ship class when available. Dashboard alerts and combat history omit the credited player’s name and running total.
+- The client sends the class for a single credited destruction when the server supports it. It omits the target owner, driver and ship instance ID. A destroyed ship does not confirm a player death.
 
 Wyvern Telemetry is a Windows x64 companion for Star Citizen 5.0. Preview game readings locally and opt in to share player, ship, location and combat updates with authorized dashboard viewers. Sharing requires an eligible account and a signed connection token (`wvn2.` or `wvn3.`). Legacy 4.10.3 feeds and unrouted tokens are unsupported.
 

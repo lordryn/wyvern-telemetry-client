@@ -37,7 +37,7 @@ internal static class CockpitDisplay
             (key.EndsWith("_pct",StringComparison.Ordinal) ? "%" : "");
     }
     static string Group(string key) {
-        if (key.StartsWith("warning_") || key == "vehicle_credits" || key == "ship_loss" || key == "kill_credits") return "Alerts";
+        if (key.StartsWith("warning_") || key == "target_class" || key == "vehicle_credits" || key == "ship_loss" || key == "kill_credits") return "Alerts";
         switch(key) {
             case "schema_version": case "sequence": case "source_state": return "Transmission";
             case "quantum_state": case "quantum_origin": case "quantum_destination":
@@ -66,6 +66,7 @@ internal static class CockpitDisplay
             case "warning_shields": return "Shield warning light";
             case "shard_name": return "Shard name";
             case "shard_id": return "Shard ID";
+            case "target_class": return "Destroyed ship class";
             case "vehicle_credits": return "Player-owned ships destroyed";
             case "server_fps": return "Server FPS";
             case "kill_credits": return "Credited kills";

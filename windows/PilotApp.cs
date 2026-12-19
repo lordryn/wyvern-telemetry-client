@@ -87,6 +87,8 @@ internal sealed class PilotApp : WyvernWindow
     readonly Label firstToken = LabelLine("Create your first token in My Telemetry on the website.");
     Uri personalPage;
     readonly Label account = LabelLine("Checking saved token...");
+    readonly Label localTarget = LabelLine("");
+    DateTime targetExpires;
     readonly Label sharingError = LabelLine("");
     DateTimeOffset? lastReceipt;
     readonly TextBox token = new TextBox { UseSystemPasswordChar = true, Width = 245, MaxLength = 1024, AccessibleName = "Wyvern client token" };
@@ -279,6 +281,10 @@ internal sealed class PilotApp : WyvernWindow
         select(0);
         var preview = previewCard; overview.Controls.Add(preview);
         preview.Controls.Add(feed);
+        localTarget.ForeColor=CockpitDisplay.Mint;
+        localTarget.MaximumSize=new Size(480,0);
+        localTarget.Visible=false;
+        preview.Controls.Add(localTarget);
         UpdateFeedBadge(GameFeedStatus.State.Checking);
         preview.Controls.Add(readings);
         preview.Controls.Add(feedSetup);
@@ -434,6 +440,7 @@ internal sealed class PilotApp : WyvernWindow
             await Share();
         };
         previewTimer.Tick += async delegate {
+            if(DateTime.UtcNow>=targetExpires) localTarget.Visible=false;
             if (running && lastReceipt.HasValue && DateTimeOffset.UtcNow-lastReceipt.Value>=TimeSpan.FromSeconds(30)) {
                 ClearReading(); Buttons();
             } else await Preview();
@@ -812,7 +819,7 @@ internal sealed class PilotApp : WyvernWindow
             var review = new CockpitDisplay.Fields();
             review.UpdateFrame(frame);
             var note = new Label { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(8),
-                Text = "Share these readings with authorized viewers on the Wyvern dashboard? Includes game-reported location, shard name and ID, active quantum jumps, shield faces when available, and ship losses, actor kills and player-owned ship destructions from your game log. You can stop here or in My Telemetry." };
+                Text = "Share these readings with authorized viewers on the Wyvern dashboard? Includes game-reported location, shard name and ID, active quantum jumps, shield faces when available, and ship losses, actor kills and destroyed ship classes from your game log. You can stop here or in My Telemetry." };
             var actions = Row(); actions.Dock = DockStyle.Bottom;
             var yes = new ThemedButton { Text = "Start sharing", DialogResult = DialogResult.OK, AutoSize = true };
             var no = new ThemedButton { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
@@ -844,6 +851,14 @@ internal sealed class PilotApp : WyvernWindow
             while (polling && !stopping) await Task.Delay(50);
             if (stopping) return;
             int code = await Sender("StreamCockpit",gamePassphrase + "\r\nSTREAM COCKPIT",line => {
+                const string localPrefix = "LocalTarget ";
+                if (!stopping && line.StartsWith(localPrefix,StringComparison.Ordinal)) {
+                    string model=line.Substring(localPrefix.Length).Replace('_',' ');
+                    localTarget.Text="Target Neutralized"+(model.Length>0 ? " - "+model : "");
+                    targetExpires=DateTime.UtcNow.AddSeconds(15);
+                    localTarget.Visible=true;
+                    return;
+                }
                 const string previewPrefix = "Accepted ";
                 if (!stopping && line.StartsWith(previewPrefix,StringComparison.Ordinal)) {
                     latest = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line.Substring(previewPrefix.Length));
@@ -881,6 +896,7 @@ internal sealed class PilotApp : WyvernWindow
         } catch { ShowSharingError("Could not run the sender. Check My Telemetry for any active reading."); }
         finally {
             running = stopping = false;
+            localTarget.Visible=false; localTarget.Text="";
             ClearReading();
             Buttons();
             if (closing) Close();
