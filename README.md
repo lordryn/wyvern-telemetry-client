@@ -14,6 +14,12 @@ Close the client, reopen setup and choose **Uninstall**. This removes installed 
 
 [Privacy policy](PRIVACY.md) · [Code signing policy](CODE_SIGNING.md) · [MIT license](LICENSE)
 
+## Windows code signing
+
+**The current Windows preview is unsigned.** We plan to use SignPath for future Windows releases, subject to approval. The following credit will apply only to releases signed through the program.
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
 ## Build from source
 
 Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 and Node.js 24 x64. In Windows PowerShell, from the repository root, run
