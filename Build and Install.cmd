@@ -9,7 +9,7 @@ if exist ".git" goto build
 
 rem Archive users build the pinned release in a separate, clean Git checkout.
 set "version=0.2.1"
-set "commit=b06621e094e02d109d9156ae34b1f83ebc2dc197890da0bbbe732f2ce44287cf"
+set "tree=9745c73ba83877be97704ea59df65289df81a9b822b97951190ab6b5324f5d1a"
 set "gitexe=%ProgramFiles%\Git\cmd\git.exe"
 if not exist "%gitexe%" set "gitexe=%LOCALAPPDATA%\Programs\Git\cmd\git.exe"
 if not exist "%gitexe%" (
@@ -29,14 +29,19 @@ mkdir "%dest%" || goto failed
 cd /d "%dest%" || goto failed
 set "GIT_TERMINAL_PROMPT=0"
 "%gitexe%" -c credential.helper= clone --no-checkout --depth 1 --single-branch --branch v%version% https://github.com/eggmastadev/wyvern-telemetry-client.git . || goto failed
-"%gitexe%" rev-parse HEAD > ".git\wyvern-revision" || goto failed
+rem Check every tracked file except this launcher, which contains the pin.
+set "GIT_INDEX_FILE=%CD%\.git\verify-index"
+"%gitexe%" read-tree HEAD || goto failed
+"%gitexe%" update-index --force-remove -- "Build and Install.cmd" || goto failed
+"%gitexe%" write-tree > ".git\wyvern-revision" || goto failed
 set "actual="
 set /p "actual="<".git\wyvern-revision"
-if not "%actual%"=="%commit%" (
+if not "%actual%"=="%tree%" (
     echo Unexpected source revision. Nothing was built.
     goto failed
 )
-"%gitexe%" checkout --detach "%commit%" || goto failed
+set "GIT_INDEX_FILE="
+"%gitexe%" checkout --detach HEAD || goto failed
 echo Verified v%version% source.
 
 :build

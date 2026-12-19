@@ -48,7 +48,7 @@ Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and interne
 
 **If Windows blocks Build-Local.ps1** The original v0.2.1 browser ZIP can trigger this error. Follow the Git steps above. Keep the execution policy unchanged. If your organization requires signed scripts, contact its administrator.
 
-**Source ZIP behavior** The revised launcher in this working tree uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.1 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the commit before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
+**Source ZIP behavior** The rebuilt v0.2.1 launcher uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.1 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the Git tree of all files except the launcher itself against a pinned hash before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
 
 ## Verify official downloads
 
