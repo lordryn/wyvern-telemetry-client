@@ -18,6 +18,10 @@ A signed connection token includes readable upload and website addresses and a s
 
 The Windows sender verifies the signature with its bundled public key before contacting the HTTPS server. It rejects redirects and unsigned addresses. The server checks the credential on each request. An organization building its own client needs its own matching signing key and public verification key. Keep private keys on the issuing service.
 
+## Secret checks
+
+GitHub scans supported secret patterns and enables push protection. The Secret scan workflow also runs Gitleaks on pushes and pull requests, including checks for connection tokens and hardcoded runtime URLs. Workflow checks run after GitHub receives the commit. Review your staged diff before pushing. If a credential leaks, revoke or rotate it immediately, even if the commit is removed.
+
 ## Development
 
 Use synthetic test data. Keep credentials, raw logs, private keys and generated packages outside version control. Never add production secrets to pull request workflows. Label unsigned previews clearly. Verify the expected publisher and timestamp before distributing signed builds.

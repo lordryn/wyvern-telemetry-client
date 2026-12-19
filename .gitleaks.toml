@@ -1,0 +1,22 @@
+[extend]
+useDefault = true
+
+# Only the exact public Ed25519 SPKI pinned in the verifier is expected.
+[[allowlists]]
+condition = "AND"
+paths = ['''(^|[\\/])protocol[\\/]client-token\.cjs$''']
+regexTarget = "line"
+regexes = ['''const pinnedKey = 'MCowBQYDK2VwAyEAMCt6vj0yCZu7rahVivpjJHcdOky7gH7t1UsXjk1nK78=';''']
+
+[[rules]]
+id = "wyvern-credential"
+description = "Client token or signed routing record"
+regex = '''\b(wvn_client_[A-Za-z0-9_-]{43}|(?:wvn[23]|wvn-route-v1)\.[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_.-]{43,})'''
+
+[[rules]]
+id = "embedded-service-url"
+description = "Review a hardcoded network destination in runtime code"
+path = '''(?i)(^|[\\/])(windows|preview|protocol)[\\/].+\.(cs|ps1|psm1|mjs|cjs)$'''
+regex = '''(?i)https?://[a-z0-9-]+(?:\.[a-z0-9-]+)+'''
+[[rules.allowlists]]
+regexes = ['''(?i)^https?://(127\.0\.0\.1|self-test\.invalid|timestamp\.acs\.microsoft\.com|timestamp\.digicert\.com|raw\.githubusercontent\.com)$''']
