@@ -8,8 +8,8 @@ if /i "%~1"=="-BuildOnly" set "option=-BuildOnly"
 if exist ".git" goto build
 
 rem Archive users build the pinned release in a separate, clean Git checkout.
-set "version=0.2.1"
-set "tree=9745c73ba83877be97704ea59df65289df81a9b822b97951190ab6b5324f5d1a"
+set "version=0.2.2"
+set "tree=ed4349730ba9e7056b9b83a537cf5cd1e990fe23643c0ca9298248e6fbe0dc5f"
 set "gitexe=%ProgramFiles%\Git\cmd\git.exe"
 if not exist "%gitexe%" set "gitexe=%LOCALAPPDATA%\Programs\Git\cmd\git.exe"
 if not exist "%gitexe%" (

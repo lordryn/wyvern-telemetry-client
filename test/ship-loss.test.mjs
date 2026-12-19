@@ -57,6 +57,17 @@ $c.LocalDeathPending=$false
 [void](Read-ShipLoss $c)
 if ($c.KillCredits -ne 1) { throw 'Local credited kill was missed or replayed' }
 if ($c.LocalDeathPending) { throw 'Replayed the local death record' }
+$vehicle="$notice <Vehicle Destroyed> Vehicle 'Ship_111' [111] class 'Ship' (owner player [87654321], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [123] killer 'Pilot' [12345678] authority [0] [Team_CGP4][Vehicle]"
+$other=$vehicle.Replace('111','222')
+[IO.File]::AppendAllLines($path,[string[]]@($vehicle,$vehicle,$other.Replace('Combat','Collision'),
+    $other.Replace('12345678','56781234'),$other.Replace('driver [0]','driver [12345678]'),
+    $other.Replace('player [87654321]','player [12345678]'),$other.Replace('player [87654321]','player [0]'),$other.Replace('owner player','owner npc'),$other.Replace('-> [2]','-> [1]'),
+    $other.Replace($now,[datetime]::UtcNow.AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))))
+[void](Read-ShipLoss $c)
+if ($c.VehicleCredits -ne 1 -or $c.KillCredits -ne 1) { throw 'Incorrect vehicle credit' }
+[IO.File]::AppendAllLines($path,[string[]]@($vehicle,$other.Replace('Combat','SelfDestruct')))
+[void](Read-ShipLoss $c)
+if ($c.VehicleCredits -ne 2 -or $c.LocalDeathPending) { throw 'Wrong repeated vehicle credit' }
 [IO.File]::WriteAllText($path,'')
 [void](Read-ShipLoss $c)
 [IO.File]::AppendAllLines($path,[string[]]@($kill))

@@ -14,7 +14,7 @@ Choosing **Check for updates** contacts GitHub with the client version and norma
 
 ## Optional sharing
 
-Review the fields and audience before confirming Start sharing. Authorized dashboard viewers can associate your account with player condition, movement, location, ship systems, quantum route, and combat events. Selected events may come from the game log. The hosted service processes readings to display live status and notifications.
+Review the fields and audience before confirming Start sharing. Authorized dashboard viewers can associate your account with player condition, movement, location, game shard name and ID, ship systems, quantum route, and combat events. The client counts actor kills and player-owned vehicle destructions separately in the game log. Only counts are shared for these events. A destroyed vehicle does not confirm a player death. The hosted service processes readings to display live status and notifications.
 
 Stop sharing or close the app to stop sending. Unrefreshed readings expire from the live dashboard after 30 seconds. Display expiry does not erase security logs or backups. Ask your dashboard operator about server retention, access, or deletion.
 

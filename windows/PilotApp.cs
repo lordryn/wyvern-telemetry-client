@@ -98,6 +98,11 @@ internal sealed class PilotApp : WyvernWindow
     readonly Button[] tabs = new Button[3];
     readonly TableLayoutPanel previewCard = Card("Upload preview");
 
+    const string GameSetup =
+        "Options > COMMS, FOIP, VR & HEAD TRACKING\nScroll to the bottom and set the following options.\n\n" +
+        "1. Local Services Access  -  Local Only\n2. Game Telemetry  -  Yes\n" +
+        "3. Game Telemetry Debug Info  -  Yes\n4. Game Telemetry Actions  -  No\n\n" +
+        "Select Game Telemetry Passphrase to copy it.";
     static Label LabelLine(string text) {
         return new Label { Text = text, AutoSize = true, UseMnemonic = false, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 3, 0, 3) };
     }
@@ -277,7 +282,7 @@ internal sealed class PilotApp : WyvernWindow
         UpdateFeedBadge(GameFeedStatus.State.Checking);
         preview.Controls.Add(readings);
         preview.Controls.Add(feedSetup);
-        var setupInstructions=LabelLine("For Star Citizen 5.0, enable Game Telemetry under FOIP and select Local Only.");
+        var setupInstructions=LabelLine(GameSetup);
         setupInstructions.MaximumSize=new Size(500,0);
         feedSetup.Controls.Add(setupInstructions);
         var openGameAccount=new ThemedButton {Text="Enter game passphrase",AutoSize=true};
@@ -342,7 +347,7 @@ internal sealed class PilotApp : WyvernWindow
                     available=latest;
                     download.Text="Download v"+latest+" setup";
                     download.Visible=true;
-                    updateNote.Text="Unsigned installer. After downloading, stop sharing, close Wyvern Telemetry and run setup. Choose Update to keep your saved settings.";
+                    updateNote.Text="Download Wyvern-Telemetry-Setup.exe (unsigned). Stop sharing, close Wyvern Telemetry, run the installer and choose Update to keep your settings.";
                 } else {
                     updateNote.Text="Up to date"; updateNote.ForeColor=CockpitDisplay.Mint;
                 }
@@ -367,7 +372,7 @@ internal sealed class PilotApp : WyvernWindow
             try { Process.Start(new ProcessStartInfo(personalPage.AbsoluteUri) {UseShellExecute=true}); }
             catch (System.ComponentModel.Win32Exception) { MessageBox.Show("Could not open your default browser."); }
         };
-        var gameNote = LabelLine("In Star Citizen’s FOIP options, enable Game Telemetry and select Local Only. Paste the game passphrase here.");
+        var gameNote = LabelLine(GameSetup + " Paste it below and choose Use passphrase.");
         gameNote.ForeColor=Muted;
         gameSettings.SizeChanged+=delegate {
             gameNote.MaximumSize=new Size(Math.Max(80,gameSettings.ClientSize.Width-gameSettings.Padding.Horizontal),0);
@@ -807,7 +812,7 @@ internal sealed class PilotApp : WyvernWindow
             var review = new CockpitDisplay.Fields();
             review.UpdateFrame(frame);
             var note = new Label { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(8),
-                Text = "Share these readings with authorized viewers on the Wyvern dashboard? Includes game-reported location, active quantum jumps, shield faces when available, and ship loss alerts and credited kills from your game log. You can stop here or in My Telemetry." };
+                Text = "Share these readings with authorized viewers on the Wyvern dashboard? Includes game-reported location, shard name and ID, active quantum jumps, shield faces when available, and ship losses, actor kills and player-owned ship destructions from your game log. You can stop here or in My Telemetry." };
             var actions = Row(); actions.Dock = DockStyle.Bottom;
             var yes = new ThemedButton { Text = "Start sharing", DialogResult = DialogResult.OK, AutoSize = true };
             var no = new ThemedButton { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };

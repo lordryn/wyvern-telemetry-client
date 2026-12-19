@@ -78,6 +78,7 @@ try {
   $payload='{"schema_version":2,"sequence":1,"source_state":"available","location_label":"Area","player_health_pct":98,"coupled_active":true,"shield_faces_pct":[50,100]}'
   . $merge | Out-Null
   $payload='{"sequence":2,"location_label":null,"coupled_active":false,"shield_faces_pct":[0,50]}'
+  $vehicleCredits=1
   $killCredits=1
   . $merge | Out-Null
   $data=$serializer.DeserializeObject($preview)
@@ -85,14 +86,15 @@ try {
   $labels=@($grid.Rows | ForEach-Object { $_.Cells[0].Value })
   $values=@($grid.Rows | ForEach-Object { $_.Cells[1].Value })
   if ($labels -contains 'Location' -or $labels -contains 'Sequence' -or $values -contains 'Unavailable') {throw 'Empty or internal row shown'}
-  if ($labels -notcontains 'Credited kills' -or $values -notcontains '98%' -or $values -notcontains 'No' -or !($values -match 'Front 0%')) {throw 'Missing event or accepted value'}
+  if ($labels -notcontains 'Player-owned ships destroyed' -or $labels -notcontains 'Credited kills' -or $values -notcontains '98%' -or $values -notcontains 'No' -or !($values -match 'Front 0%')) {throw 'Missing event or accepted value'}
   $payload='{"sequence":3,"player_health_pct":0}'
+  $vehicleCredits=0
   $killCredits=0
   . $merge | Out-Null
   $grid.UpdateFrame($serializer.DeserializeObject($preview))
   $labels=@($grid.Rows | ForEach-Object { $_.Cells[0].Value })
   $values=@($grid.Rows | ForEach-Object { $_.Cells[1].Value })
-  if ($labels -contains 'Credited kills' -or $values -notcontains '0%') {throw 'Old event retained or zero dropped'}
+  if ($labels -contains 'Player-owned ships destroyed' -or $labels -contains 'Credited kills' -or $values -notcontains '0%') {throw 'Old event retained or zero dropped'}
 } finally { $grid.Dispose() }
 `;
   try {

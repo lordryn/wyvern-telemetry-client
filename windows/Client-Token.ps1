@@ -84,7 +84,7 @@ namespace Wyvern {
 "@
 }
 . (Join-Path $PSScriptRoot 'ShipLoss.ps1')
-function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $null, [int]$killCredits = 0) {
+function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $null, [int]$killCredits = 0, [int]$vehicleCredits = 0) {
     $url = $script:intakeOrigin + '/api/telemetry/client/synthetic/' + $operation
     if ($operation -eq 'cockpit') { $url = $script:intakeOrigin + '/api/telemetry/client/cockpit/snapshot' }
     if ($operation -in @('stream','changes')) { $url = $script:intakeOrigin + '/api/telemetry/client/cockpit/stream' }
@@ -93,6 +93,9 @@ function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $nul
     try {
         if ($operation -in @('stream','changes')) { $request.Headers.Add('x-sharing-consent','cockpit-v2-continuous-command-owners') }
         if ($loss -and $operation -eq 'changes') { $request.Headers.Add('x-ship-loss',$loss) }
+        if ($vehicleCredits -gt 0 -and $operation -eq 'changes') {
+            $request.Headers.Add('x-vehicle-credits',$vehicleCredits.ToString([cultureinfo]::InvariantCulture))
+        }
         if ($killCredits -gt 0 -and $operation -eq 'changes') {
             $request.Headers.Add('x-kill-credits',$killCredits.ToString([cultureinfo]::InvariantCulture))
         }
@@ -116,9 +119,11 @@ function Invoke-SyntheticRequest($http, $operation, $run, $payload, $loss = $nul
             if ($json -notmatch '^\s*\{[^{}\[\]]{1,512}\}\s*$') { throw 'Unexpected server response.' }
             $body = ConvertFrom-Json -InputObject $json
             if ($operation -eq 'status') {
+                $body | Add-Member -NotePropertyName shard_supported -NotePropertyValue ($result.Headers.Contains('X-Wyvern-Shard'))
                 $body | Add-Member -NotePropertyName quantum_supported -NotePropertyValue ($result.Headers.Contains('X-Wyvern-Quantum'))
                 $body | Add-Member -NotePropertyName location_detail_supported -NotePropertyValue ($result.Headers.Contains('X-Wyvern-Location-Detail'))
                 $body | Add-Member -NotePropertyName shield_faces_supported -NotePropertyValue ($IncludeShieldFaces -and $result.Headers.Contains('X-Wyvern-Shield-Faces'))
+                $body | Add-Member -NotePropertyName vehicle_credit_supported -NotePropertyValue ($IncludeKillCredit -and $result.Headers.Contains('X-Wyvern-Vehicle-Credit'))
                 $body | Add-Member -NotePropertyName kill_credit_supported -NotePropertyValue ($IncludeKillCredit -and $result.Headers.Contains('X-Wyvern-Kill-Credit'))
             }
             return $body
@@ -255,11 +260,15 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                     $logDeath = Test-LocalDeath $cursor $current
                     if ($logDeath) { $current.actor_status = 'dead' }
                     Update-LocalRespawn $cursor $current ([datetime]::UtcNow)
+                    if (!$state.shard_supported) {
+                        foreach ($field in 'shard_name','shard_id') { $current.PSObject.Properties.Remove($field) }
+                    }
                     if (!$state.quantum_supported) {
                         foreach ($field in $quantumFields) { $current.PSObject.Properties.Remove($field) }
                     }
                     if ($null -eq $lastReading) { $payload = ConvertTo-Json -InputObject $current -Compress }
                     $loss = $null
+                    $vehicleCredits = 0
                     $killCredits = 0
                     $operation = 'stream'
                     if ($null -ne $lastReading) {
@@ -280,16 +289,17 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                             $changes[$field.Name] = $value
                         }
                         $loss = $logLoss
+                        if ($state.vehicle_credit_supported) { $vehicleCredits = [Math]::Min(32,$cursor.VehicleCredits) }
                         if ($state.kill_credit_supported) { $killCredits = [Math]::Min(32,$cursor.KillCredits) }
                         # Leave room for a three-second sample cycle and transport before the dashboard marks 15 seconds stale.
-                        if (!$loss -and !$killCredits -and $changes.Count -eq 1 -and $sinceUpload.ElapsedMilliseconds -lt 9000) {
+                        if (!$loss -and !$killCredits -and !$vehicleCredits -and $changes.Count -eq 1 -and $sinceUpload.ElapsedMilliseconds -lt 9000) {
                             continue
                         }
                         $payload = ConvertTo-Json $changes -Compress
                     }
-                    try { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits }
-                    catch [Net.Http.HttpRequestException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits }
-                    catch [OperationCanceledException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits }
+                    try { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
+                    catch [Net.Http.HttpRequestException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
+                    catch [OperationCanceledException] { $ack = Invoke-SyntheticRequest $http $operation $run $payload $loss $killCredits $vehicleCredits }
                     if ($ack.sequence -ne $sequence -or $ack.lease_generation -ne $expectedGeneration -or
                         $ack.received_at -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$') { throw 'Unexpected cockpit receipt.' }
                     # Reconstruct the accepted snapshot from the exact body. Suppressed changes
@@ -303,12 +313,15 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
                         $view = [ordered]@{}
                         foreach ($field in $lastReading.PSObject.Properties) { $view[$field.Name]=$field.Value }
                         if ($loss) { $view['ship_loss']=$loss }
+                        if ($vehicleCredits) { $view['vehicle_credits']=$vehicleCredits }
                         if ($killCredits) { $view['kill_credits']=$killCredits }
                         $preview = ConvertTo-Json -InputObject $view -Depth 5 -Compress
                         $preview = [regex]::Replace($preview,'[^\x00-\x7F]',{param($match) '\u{0:x4}' -f [int][char]$match.Value})
                         Write-Output ('Accepted ' + $preview)
                     }
                     if ($logDeath) { $cursor.LocalDeathPending=$false }
+                    if ($state.vehicle_credit_supported) { $cursor.VehicleCredits -= $vehicleCredits }
+                    else { $cursor.VehicleCredits=0 }
                     if ($state.kill_credit_supported) { $cursor.KillCredits -= $killCredits }
                     else { $cursor.KillCredits=0 }
                     $sinceUpload.Restart()
@@ -337,6 +350,9 @@ function Invoke-SharingTest($http, $credential, $mode, $payload) {
         }
         if ($mode -eq 'ShareCockpit') {
             $current = ConvertFrom-Json $payload
+            if (!$state.shard_supported) {
+                foreach ($field in 'shard_name','shard_id') { $current.PSObject.Properties.Remove($field) }
+            }
             if (!$state.quantum_supported) {
                 foreach ($field in $quantumFields) { $current.PSObject.Properties.Remove($field) }
             }

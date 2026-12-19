@@ -37,7 +37,10 @@ function shortLocation(hierarchy = []) {
 const locationName = value => typeof value === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&#–-]{0,63}$/u.test(value) && value === value.trim();
 const quantumWaypointId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
 const quantumFields = ['quantum_state','quantum_origin','quantum_destination','quantum_eta_seconds','quantum_remaining_m'];
+const shardLabel = value => typeof value === 'string' && value===value.trim() &&
+  /^[A-Za-z0-9][A-Za-z0-9._ -]{0,95}$/.test(value);
 const readings = {
+  shard_name: shardLabel, shard_id: shardLabel,
   quantum_state: memberOf('traveling'),
   quantum_origin: locationName,
   quantum_destination: value => locationName(value) || quantumWaypointId(value),
@@ -73,7 +76,7 @@ function parseCockpit(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length > 8192) throw new Error('Invalid cockpit payload size');
   const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   const data = JSON.parse(text);
-  const optional = ['location_label','actor_status','shield_faces_pct','location_path','location_jurisdiction','location_armistice',...quantumFields];
+  const optional = ['shard_name','shard_id','location_label','actor_status','shield_faces_pct','location_path','location_jurisdiction','location_armistice',...quantumFields];
   const count = fields.length + 3 - optional.filter(key => !Object.hasOwn(data ?? {},key)).length;
   if (!data || data.schema_version !== 2 || !Number.isSafeInteger(data.sequence) || data.sequence < 1 ||
       !['available','unavailable'].includes(data.source_state) || Object.keys(data).length !== count ||
@@ -87,4 +90,4 @@ function parseCockpit(bytes) {
   }
   return data;
 }
-module.exports = {fields,parseCockpit,shortLocation,locationName,quantumWaypointId};
+module.exports = {shardLabel,fields,parseCockpit,shortLocation,locationName,quantumWaypointId};

@@ -265,3 +265,21 @@ test('quantum log fallback accepts fresh names or raw IDs and rejects mismatched
   assert.equal(quantumDestinationFromLog(known,time,'RR_HUR_L1'),'HUR-L1 Green Glade Station');
   assert.equal(quantumDestinationFromLog(known,null),null);
 });
+
+test('SDK GameDebugInfo exposes only valid shard labels and clears both on disconnect',()=>{
+  const message=(tag,...parts)=>{
+    const buf=Buffer.concat(parts);
+    return Buffer.concat([Buffer.from([tag*8+2,buf.length]),buf]);
+  };
+  const debug=(id,name)=>previewFrame(message(9,message(5,message(10,Buffer.from(id)),message(11,Buffer.from(name)))));
+  const upload=frame=>JSON.parse(encodeCockpitSnapshot(frame,1));
+  const current=upload(debug('abc-123','pub_use1b_13165446_380'));
+  assert.equal(current.shard_id,'abc-123');
+  assert.equal(current.shard_name,'pub_use1b_13165446_380');
+  assert.equal(upload(debug('abc-123','')).shard_id,'abc-123');
+  for(const frame of [debug('a\nb','<invalid>'),previewFrame(Buffer.alloc(0)),{...current,source_state:'unavailable'}]){
+    const sample=upload(frame);
+    assert.equal(sample.shard_name,null);
+    assert.equal(sample.shard_id,null);
+  }
+});

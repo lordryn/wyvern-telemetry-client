@@ -6,12 +6,12 @@ This repository contains the client, protocol definitions, synthetic fixtures an
 
 ## Install on Windows
 
-1. Open [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases) and expand **Assets** for the version you want.
-2. Download **Wyvern-Telemetry-Setup.exe**. This is the only app file you need. The source ZIP is for developers.
+1. Open [Wyvern Telemetry releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). Choose the **most recent version** at the top of the list, including a pre-release if it is newest.
+2. Under **Assets**, download **Wyvern-Telemetry-Setup.exe**. You only need this installer. Skip the portable ZIP and the source code downloads.
 3. [Verify the download](#verify-official-downloads). Preview installers are unsigned and Windows may warn about an unknown publisher. Keep Windows protections enabled.
 4. Open setup, leave **Open after setup** checked and choose **Install**. Next time, open **Wyvern Telemetry** from Start. No terminal, Git or separate Node.js installation is needed.
 
-Under **Account**, save a signed connection token beginning with `wvn3.` or `wvn2.` and enter the game telemetry passphrase. Sharing stays off until you start it.
+Next, [connect Star Citizen](#connect-star-citizen-50) and [save your Wyvern token](#share-during-an-event). Sharing stays off until you start it.
 
 ## Update
 
@@ -32,10 +32,10 @@ Close the client, reopen setup and choose **Uninstall**. This removes installed 
 Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and internet access. The build downloads a temporary Node.js toolchain, checks its SHA-256 and publisher, installs the locked dependencies and runs the client and setup tests.
 
 1. Install [Git for Windows](https://git-scm.com/download/win) with its default options. Open a **new** PowerShell window.
-2. Pick a tag from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). The example builds the published v0.2.1 source. For another version change the first line. Use a fresh folder each time.
+2. Pick a tag from [Releases](https://github.com/eggmastadev/wyvern-telemetry-client/releases). The example builds the published v0.2.2 source. For another version change the first line. Use a fresh folder each time.
 
    ```powershell
-   $tag = 'v0.2.1'
+   $tag = 'v0.2.2'
    $folder = Join-Path $HOME "Wyvern-source-$tag"
    git clone --depth 1 --single-branch --branch $tag https://github.com/eggmastadev/wyvern-telemetry-client.git $folder
    if ($LASTEXITCODE -eq 0) { explorer.exe $folder }
@@ -48,7 +48,7 @@ Use a Windows x64 PC with .NET Framework 4.8, Windows PowerShell 5.1 and interne
 
 **If Windows blocks Build-Local.ps1** The original v0.2.1 browser ZIP can trigger this error. Follow the Git steps above. Keep the execution policy unchanged. If your organization requires signed scripts, contact its administrator.
 
-**Source ZIP behavior** The rebuilt v0.2.1 launcher uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.1 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the Git tree of all files except the launcher itself against a pinned hash before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
+**Source ZIP behavior** The v0.2.2 launcher uses a standard Git for Windows installation to fetch a separate copy of the pinned v0.2.2 release under `%LOCALAPPDATA%\WyvernBuilds`. It checks the Git tree of all files except the launcher itself against a pinned hash before checkout. This builds the published version and excludes ZIP edits. The original v0.2.1 ZIP predates that fix.
 
 ## Verify official downloads
 
@@ -57,8 +57,8 @@ Starting with v0.2.1, the release workflow generates GitHub build attestations f
 Use [GitHub CLI](https://cli.github.com/) from the download folder. Substitute your release tag if different.
 
 ```powershell
-gh attestation verify .\Wyvern-Telemetry-Setup.exe --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.1
-gh attestation verify .\Wyvern-Telemetry-Windows-x64.zip --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.1
+gh attestation verify .\Wyvern-Telemetry-Setup.exe --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.2
+gh attestation verify .\Wyvern-Telemetry-Windows-x64.zip --repo eggmastadev/wyvern-telemetry-client --signer-workflow eggmastadev/wyvern-telemetry-client/.github/workflows/preview.yml --source-ref refs/tags/v0.2.2
 ```
 
 If verification fails, check the file and release tag before running it. Version 0.2.0 predates attestations.
@@ -80,9 +80,14 @@ Keep the development executable in its build folder. The tests use fixtures and 
 
 The client requires the game's telemetry passphrase. No launcher changes or Windows startup flags are needed.
 
-1. In Star Citizen's game options, enable **Game Telemetry** and set **Local Services Access** to **Local Only**. Game Telemetry Actions are unnecessary.
-2. Copy the game telemetry passphrase into **Account** in the client. Select **Use passphrase**. Remembering the passphrase on this PC is optional.
-3. Before sharing, **Overview** and **Local fields** preview the upload. While sharing, **Overview** and **Shared fields** show the last server-acknowledged values. Unavailable fields are hidden. Some readings depend on the game build, seat and ship.
+1. In Star Citizen, open **Options > COMMS, FOIP, VR & HEAD TRACKING** and scroll to the bottom.
+2. Set **Local Services Access** to **Local Only**.
+3. Set **Game Telemetry** to **Yes**.
+4. Set **Game Telemetry Debug Info** to **Yes**. Leave **Game Telemetry Actions** set to **No**.
+5. Select **Game Telemetry Passphrase** to copy it. In Wyvern Telemetry, open **Account**, paste it into the game passphrase field and select **Use passphrase**. Saving it on this PC is optional.
+6. Join a server and check **Local fields** for the shard name or ID. If you regenerate the game passphrase, repeat step 5.
+
+Before sharing, **Overview** and **Local fields** preview the upload. While sharing, **Overview** and **Shared fields** show the last server-acknowledged values. Unavailable fields are hidden. Some readings depend on the game build, seat and ship.
 
 ## Share during an event
 

@@ -18,7 +18,7 @@ function Get-ShipLossLogPath {
 function New-ShipLossCursor([string]$Path) {
     $file = if ($Path) { Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue }
     return @{ Path=$Path; Offset=[long]$file.Length; Created=$file.CreationTimeUtc; Records=@();
-        KillEnabled=$false; KillCredits=0; KillSeen=@{}; KillLocalId=''; KillLocalHandle='';
+        KillEnabled=$false; KillCredits=0; VehicleCredits=0; KillSeen=@{}; KillLocalId=''; KillLocalHandle='';
         LocalDeathAt=$null; LocalDeathPending=$false; LocalDownAt=$null; ActorInitializedAt=$null }
 }
 
@@ -54,6 +54,20 @@ function Read-KillCreditsFromLines($cursor, [string[]]$lines, [datetime]$now) {
     }
     foreach($line in $lines) {
         Update-KillIdentity $cursor $line
+        # Vehicle destruction is separate from an actor death. Never infer a player kill.
+        if ($line -cmatch "^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z)> \[Notice\] <Vehicle Destroyed> Vehicle '[^'\r\n]{1,240}' \[([1-9]\d*)\] class '[^'\r\n]{1,128}' \(owner player \[([1-9]\d{7,19})\], driver \[(\d+)\]\) destroyed: reason \[(?:Combat|SelfDestruct)\] level \[[01]\] -> \[2\] flags \[\d+\] killer '[^'\r\n]{1,160}' \[(\d+)\] authority \[\d+\]") {
+            $stamp=$Matches[1]; $shipId=$Matches[2]
+            if (!$cursor.KillLocalId -or $Matches[5] -ne $cursor.KillLocalId -or
+                $Matches[3] -eq $cursor.KillLocalId -or $Matches[4] -eq $cursor.KillLocalId) { continue }
+            $eventKey='vehicle:'+$shipId
+            if ($cursor.KillSeen.ContainsKey($eventKey) -or $cursor.KillSeen.Count -ge 256) { continue }
+            $time=[datetime]::MinValue
+            if (![datetime]::TryParseExact($stamp,'yyyy-MM-ddTHH:mm:ss.FFFFFFFZ',[cultureinfo]::InvariantCulture,[Globalization.DateTimeStyles]::AdjustToUniversal,[ref]$time)) { continue }
+            if ($time -lt $now.AddSeconds(-20) -or $time -gt $now.AddSeconds(2)) { continue }
+            $cursor.KillSeen[$eventKey]=$time
+            $cursor.VehicleCredits++
+            continue
+        }
         $arenaDeath = $line -cmatch '^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z)> \[Notice\] <\[EASpawn\] ScheduleRespawn> \[EASpawn\]\[EASpawn::CRespawnScheduler::ScheduleRespawn\] player:([^\s]{1,128}) id:(\d+) reason:OnPlayerDeath scheduleSpawnType:[A-Za-z][A-Za-z0-9_]* \[Team_CGP5\]\[EA\]$'
         if ($arenaDeath) {
             $stamp=$Matches[1]; $victim=$Matches[2]; $victimId=$Matches[3]

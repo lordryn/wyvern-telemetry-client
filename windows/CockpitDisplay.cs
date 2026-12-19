@@ -22,6 +22,7 @@ internal static class CockpitDisplay
     }
     internal static string Format(string key, object value) {
         if (value == null) return "Unavailable";
+        if (key=="shard_name" || key=="shard_id") return value.ToString();
         if (value is string) return value.ToString().Replace('_',' ');
         if (value is bool) return (bool)value ? "Yes" : "No";
         var faces=value as System.Collections.IList;
@@ -36,11 +37,12 @@ internal static class CockpitDisplay
             (key.EndsWith("_pct",StringComparison.Ordinal) ? "%" : "");
     }
     static string Group(string key) {
-        if (key.StartsWith("warning_") || key == "ship_loss" || key == "kill_credits") return "Alerts";
+        if (key.StartsWith("warning_") || key == "vehicle_credits" || key == "ship_loss" || key == "kill_credits") return "Alerts";
         switch(key) {
             case "schema_version": case "sequence": case "source_state": return "Transmission";
             case "quantum_state": case "quantum_origin": case "quantum_destination":
             case "quantum_eta_seconds": case "quantum_remaining_m": return "Quantum travel";
+            case "shard_name": case "shard_id": return "Transmission";
             case "server_fps": return "Performance";
             case "player_health_pct": case "movement_state": case "actor_status":
             case "crew_role": case "location_label": case "location_path":
@@ -62,6 +64,9 @@ internal static class CockpitDisplay
             case "shield_faces_pct": return "Shield faces";
             case "ship_speed_raw": return "Speed (raw)";
             case "warning_shields": return "Shield warning light";
+            case "shard_name": return "Shard name";
+            case "shard_id": return "Shard ID";
+            case "vehicle_credits": return "Player-owned ships destroyed";
             case "server_fps": return "Server FPS";
             case "kill_credits": return "Credited kills";
             case "ship_loss": return "Ship loss";

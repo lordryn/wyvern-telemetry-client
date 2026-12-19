@@ -30,7 +30,7 @@ const schema = protobuf.parse(`
   message Event { optional uint32 kind = 1; }
   message Events { repeated Event entries = 1; }
   message Server { optional float fps = 1; }
-  message Diagnostics { optional Server server = 8; }
+  message Diagnostics { optional Server server = 8; optional string shardId = 10; optional string shardName = 11; }
   message Game { optional uint32 state = 1; optional string mode = 3; optional Diagnostics debug = 5; }
   message Frame { optional Events events = 5; optional Game game = 9; optional Vehicle vehicle = 3; optional Actor actor = 6; }
 `).root.lookupType('Frame');
@@ -135,6 +135,8 @@ export function previewFrame(bytes, includeLocationDetails = false) {
       .map(([key,value]) => [key,warningStates[value] ?? null])) : null,
     actor_events: frame.events ? frame.events.entries.map(event => eventTypes[event.kind]).filter(Boolean) : null,
     client_fps: null,
+    ...(cockpit.shardLabel(debug?.shardName) ? {shard_name:debug.shardName} : {}),
+    ...(cockpit.shardLabel(debug?.shardId) ? {shard_id:debug.shardId} : {}),
     server_fps: numberField(debug?.server,'fps'),
     ping_ms: null,
     source_state: 'available',
