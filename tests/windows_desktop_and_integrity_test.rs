@@ -9,7 +9,9 @@ use wyvern_telemetry::windows::cockpit_display::{
 };
 use wyvern_telemetry::windows::integrity::verify_legacy_manifest;
 use wyvern_telemetry::windows::taskbar::{get_process_app_id, register_process, APP_USER_MODEL_ID};
-use wyvern_telemetry::windows::updates::{download_url, latest_from_json, ReleaseSemver};
+use wyvern_telemetry::windows::updates::{
+    download_url, latest_from_json, ReleaseSemver, RELEASES_URL,
+};
 
 #[test]
 fn windows_release_integrity_refuses_changed_missing_or_unexpected_files() {
@@ -80,7 +82,7 @@ fn taskbar_identity_personal_page_release_updates_and_accepted_delta_fields() {
     // 3. ReleaseUpdates feed selection
     let mk_rel = |tag: &str, draft: bool, state: &str, url: Option<String>| {
         let dl = url.unwrap_or_else(|| {
-            format!("https://github.com/eggmastadev/wyvern-telemetry-client/releases/download/{tag}/Wyvern-Telemetry-Setup.exe")
+            format!("{RELEASES_URL}download/{tag}/Wyvern-Telemetry-Setup.exe")
         });
         json!({
             "tag_name": tag,
@@ -96,8 +98,8 @@ fn taskbar_identity_personal_page_release_updates_and_accepted_delta_fields() {
         mk_rel("v1.0.0", true, "uploaded", None),
         mk_rel("v2.0.0", false, "uploaded", Some("https://example.test/untrusted.exe".to_string())),
         mk_rel("v3.0.0", false, "new", None),
-        mk_rel("v0.2.10", false, "uploaded", None),
-        mk_rel("v0.2.9", false, "uploaded", None),
+        mk_rel("v0.3.10", false, "uploaded", None),
+        mk_rel("v0.3.9", false, "uploaded", None),
         mk_rel("v1.2.3.4", false, "uploaded", None),
         mk_rel("v2.0.0?bad", false, "uploaded", None),
     ]);
@@ -106,13 +108,13 @@ fn taskbar_identity_personal_page_release_updates_and_accepted_delta_fields() {
         selected,
         ReleaseSemver {
             major: 0,
-            minor: 2,
+            minor: 3,
             patch: 10
         }
     );
     assert_eq!(
         download_url(selected),
-        "https://github.com/eggmastadev/wyvern-telemetry-client/releases/download/v0.2.10/Wyvern-Telemetry-Setup.exe"
+        format!("{RELEASES_URL}download/v0.3.10/Wyvern-Telemetry-Setup.exe")
     );
     assert!(latest_from_json("[]").is_err());
 

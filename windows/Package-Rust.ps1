@@ -68,10 +68,16 @@ try {
     $output = Join-Path $outputRoot $(if ($DevelopmentBuild) { 'development-rust' } else { 'unsigned-preview-rust' })
     [IO.Directory]::CreateDirectory($output) | Out-Null
 
+    $cargoToml = Get-Content -LiteralPath (Join-Path $repo 'Cargo.toml') -Raw
+    if ($cargoToml -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') {
+        throw 'Could not parse version from Cargo.toml.'
+    }
+    $expectedFileVer = $Matches[1] + '.0'
+
     foreach ($exe in @($wizardBuilt, (Join-Path $stage 'Wyvern Telemetry.exe'))) {
         $metadata = (Get-Item -LiteralPath $exe).VersionInfo
-        if ($metadata.ProductName -cne 'Wyvern Telemetry' -or $metadata.ProductVersion -cne '0.2.3.0') {
-            throw "Product metadata mismatch on $exe (got ProductName='$($metadata.ProductName)', ProductVersion='$($metadata.ProductVersion)')."
+        if ($metadata.ProductName -cne 'Wyvern Telemetry' -or $metadata.ProductVersion -cne $expectedFileVer) {
+            throw "Product metadata mismatch on $exe (got ProductName='$($metadata.ProductName)', ProductVersion='$($metadata.ProductVersion)', expected '$expectedFileVer')."
         }
     }
 

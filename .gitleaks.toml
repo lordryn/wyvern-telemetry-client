@@ -22,6 +22,6 @@ regex = '''(?i)https?://[a-z0-9-]+(?:\.[a-z0-9-]+)+'''
 condition = "AND"
 paths = ['''(^|[\\/])(windows[\\/]ReleaseUpdates\.cs|src[\\/]windows[\\/]updates\.rs)$''']
 regexTarget = "line"
-regexes = ['''(const string (Feed|Releases)|pub const (FEED_URL|RELEASES_URL): &str) = "https://(api\.github\.com/repos/|github\.com/)eggmastadev/wyvern-telemetry-client/releases(\?per_page=30|/)";''']
+regexes = ['''(const string (Feed|Releases)|pub const (FEED_URL|RELEASES_URL): &str) = "https://(api\.github\.com/repos/|github\.com/)(eggmastadev|lordryn)/wyvern-telemetry-client/releases(\?per_page=30|/)";''']
 [[rules.allowlists]]
 regexes = ['''(?i)^https?://(127\.0\.0\.1|self-test\.invalid|timestamp\.acs\.microsoft\.com|timestamp\.digicert\.com|raw\.githubusercontent\.com|nodejs\.org)$''']

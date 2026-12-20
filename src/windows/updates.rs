@@ -2,8 +2,8 @@ use serde::Deserialize;
 use std::fmt;
 use std::time::Duration;
 
-pub const FEED_URL: &str = "https://api.github.com/repos/eggmastadev/wyvern-telemetry-client/releases?per_page=30";
-pub const RELEASES_URL: &str = "https://github.com/eggmastadev/wyvern-telemetry-client/releases/";
+pub const FEED_URL: &str = "https://api.github.com/repos/lordryn/wyvern-telemetry-client/releases?per_page=30";
+pub const RELEASES_URL: &str = "https://github.com/lordryn/wyvern-telemetry-client/releases/";
 pub const INSTALLER_NAME: &str = "Wyvern-Telemetry-Setup.exe";
 pub const MAX_FEED_BYTES: usize = 1024 * 1024;
 
@@ -17,8 +17,8 @@ pub struct ReleaseSemver {
 impl ReleaseSemver {
     pub const CURRENT: Self = Self {
         major: 0,
-        minor: 2,
-        patch: 3,
+        minor: 3,
+        patch: 0,
     };
 
     pub fn parse_strict_three_part(s: &str) -> Option<Self> {

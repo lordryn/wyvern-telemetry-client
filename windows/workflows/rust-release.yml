@@ -1,0 +1,59 @@
+name: Rust Windows release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-rust:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify release tag and run test suite
+        run: |
+          $cargoToml = Get-Content Cargo.toml -Raw
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') { throw 'Missing Cargo.toml version' }
+          $expectedTag = 'v' + $Matches[1]
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne $expectedTag) {
+            throw "Tag mismatch: got $($env:GITHUB_REF_NAME), expected $expectedTag"
+          }
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
+      - name: Package and verify unsigned Rust release
+        run: |
+          .\windows\Package-Rust.ps1 -UnsignedPreview
+          .\windows\Test-RustPackage.ps1
+      - name: Attest installer and portable ZIP
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          create-storage-record: false
+          subject-path: |
+            windows/bin/unsigned-preview-rust/Wyvern-Telemetry-Setup.exe
+            windows/bin/unsigned-preview-rust/Wyvern-Telemetry-Windows-x64.zip
+      - name: Publish or update GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = (Get-ChildItem windows/bin/unsigned-preview-rust -File).FullName
+          gh release view $env:GITHUB_REF_NAME >$null 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME @assets --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME --verify-tag --prerelease --title "Wyvern Telemetry $env:GITHUB_REF_NAME (Rust unsigned preview)" --notes-file RELEASE-RUST.md @assets
+          }
