@@ -76,6 +76,26 @@ npm.cmd test
 
 Keep the development executable in its build folder. The tests use fixtures and need no game session or Wyvern credentials. To see a synthetic payload without uploading anything, run `.\windows\Client-Token.ps1 -Action Preview`.
 
+## Native Rust edition (1:1 port)
+
+This fork adds a native Windows x64 Rust implementation (`src/`, `tests/`, `Cargo.toml`) with full 1:1 protocol, gRPC, `Game.log`, credential storage, desktop UI, CLI, and setup wizard parity—eliminating the external Node.js, `.NET Framework`, and PowerShell runtime dependencies.
+
+```powershell
+# Run the offline unit, integration, and mock gRPC test suite
+cargo test
+
+# Build development binaries into windows\bin\ ("Wyvern Telemetry.exe" and "wyvern-cli.exe")
+.\windows\Build-Rust.ps1
+& ".\windows\bin\Wyvern Telemetry.exe"
+
+# Check synthetic offline preview via CLI
+.\windows\bin\wyvern-cli.exe token -Action Preview
+
+# Build and verify the standalone unsigned release ZIP, setup wizard, and SHA256SUMS.txt
+.\windows\Package-Rust.ps1 -UnsignedPreview
+.\windows\Test-RustPackage.ps1
+```
+
 ## Connect Star Citizen 5.0
 
 The client requires the game's telemetry passphrase. No launcher changes or Windows startup flags are needed.

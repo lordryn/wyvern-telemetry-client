@@ -1,0 +1,87 @@
+[package]
+name = "wyvern-telemetry"
+version = "0.2.3"
+edition = "2021"
+license = "MIT"
+description = "Open-source Windows client for opt-in Star Citizen 5.0 telemetry sharing (Rust edition)."
+repository = "https://github.com/lordryn/wyvern-telemetry-client"
+default-run = "wyvern-telemetry"
+
+[features]
+default = []
+wyvern_release = []
+
+[lib]
+name = "wyvern_telemetry"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wyvern-telemetry"
+path = "src/bin/wyvern_telemetry.rs"
+
+[[bin]]
+name = "wyvern-cli"
+path = "src/bin/wyvern_cli.rs"
+
+[[bin]]
+name = "Wyvern-Telemetry-Setup"
+path = "src/bin/wyvern_setup.rs"
+
+[dependencies]
+base64 = "0.22"
+bytes = "1.7"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+ed25519-dalek = { version = "2.1", features = ["pkcs8", "rand_core"] }
+futures-core = "0.3"
+futures-util = "0.3"
+hex = "0.4"
+http = "1.1"
+png = "0.17"
+prost = "0.13"
+rand = "0.8"
+regex = "1.11"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "blocking"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1.41", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net", "fs", "signal"] }
+tokio-stream = "0.1"
+tonic = { version = "0.12", default-features = false, features = ["transport", "codegen", "prost"] }
+url = "2.5"
+uuid = { version = "1.11", features = ["v4"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "debuginfo"
+codegen-units = 1
+
+[dev-dependencies]
+tower-service = "0.3"
+

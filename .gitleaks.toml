@@ -4,9 +4,9 @@ useDefault = true
 # Only the exact public Ed25519 SPKI pinned in the verifier is expected.
 [[allowlists]]
 condition = "AND"
-paths = ['''(^|[\\/])protocol[\\/]client-token\.cjs$''']
+paths = ['''(^|[\\/])(protocol[\\/]client-token\.cjs|src[\\/]protocol[\\/]client_token\.rs)$''']
 regexTarget = "line"
-regexes = ['''const pinnedKey = 'MCowBQYDK2VwAyEAMCt6vj0yCZu7rahVivpjJHcdOky7gH7t1UsXjk1nK78=';''']
+regexes = ['''(const pinnedKey = '|pub const PINNED_KEY: &str = ")MCowBQYDK2VwAyEAMCt6vj0yCZu7rahVivpjJHcdOky7gH7t1UsXjk1nK78=(';)?"?;?''']
 
 [[rules]]
 id = "wyvern-credential"
@@ -16,12 +16,12 @@ regex = '''\b(wvn_client_[A-Za-z0-9_-]{43}|(?:wvn[23]|wvn-route-v1)\.[A-Za-z0-9_
 [[rules]]
 id = "embedded-service-url"
 description = "Review a hardcoded network destination in runtime code"
-path = '''(?i)(^|[\\/])(windows|preview|protocol)[\\/].+\.(cs|ps1|psm1|mjs|cjs)$'''
+path = '''(?i)(^|[\\/])((windows|preview|protocol)[\\/].+\.(cs|ps1|psm1|mjs|cjs)|src[\\/].+\.rs)$'''
 regex = '''(?i)https?://[a-z0-9-]+(?:\.[a-z0-9-]+)+'''
 [[rules.allowlists]]
 condition = "AND"
-paths = ['''(^|[\\/])windows[\\/]ReleaseUpdates\.cs$''']
+paths = ['''(^|[\\/])(windows[\\/]ReleaseUpdates\.cs|src[\\/]windows[\\/]updates\.rs)$''']
 regexTarget = "line"
-regexes = ['''const string (Feed|Releases) = "https://(api\.github\.com/repos/|github\.com/)eggmastadev/wyvern-telemetry-client/releases(\?per_page=30|/)";''']
+regexes = ['''(const string (Feed|Releases)|pub const (FEED_URL|RELEASES_URL): &str) = "https://(api\.github\.com/repos/|github\.com/)eggmastadev/wyvern-telemetry-client/releases(\?per_page=30|/)";''']
 [[rules.allowlists]]
 regexes = ['''(?i)^https?://(127\.0\.0\.1|self-test\.invalid|timestamp\.acs\.microsoft\.com|timestamp\.digicert\.com|raw\.githubusercontent\.com|nodejs\.org)$''']
